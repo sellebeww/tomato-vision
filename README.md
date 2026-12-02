@@ -235,7 +235,7 @@ python -m scripts.sync_docs --check       # README sesuai site/model_info.json
 ## Acknowledgments
 
 - **Big Data Lab, Program Studi Sistem Informasi, Universitas Multimedia Nusantara (UMN).**
-- Dosen pengampu IS794 Deep Learning, Kelas D.
+- Dosen pengampu IS794 Deep Learning, Kelas D: Monika Evelin Johan, S.Kom., M.M.S.I.
 - AI tools: Claude Code (Anthropic) membantu audit proyek serta menulis kode pipeline, evaluasi, pengujian, dan dokumentasi.
 
 ## Contact

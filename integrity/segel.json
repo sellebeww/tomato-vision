@@ -1,7 +1,7 @@
 {
-  "dibuat": "2026-12-02T08:57:20+07:00",
-  "audit_entri": 9,
-  "audit_hash": "20acf97fd56a0b1e52eb1cf842f2418c0bce62a9231a32c2543def65a230226e",
+  "dibuat": "2026-12-02T09:02:24+07:00",
+  "audit_entri": 10,
+  "audit_hash": "7db2bf4b3a31637511cde64c6006d4bf35f287d03a46910952801f8b3f207052",
   "jumlah": {
     "foto": 509,
     "turunan": 431,
@@ -14,6 +14,6 @@
   "sha256": {
     "foto": "f2f15f87bf5a957a93a6a61ea4ae7dbe7f0f9f2954236b8fda0a3d20c86b2ee0",
     "turunan": "8efffcc80bd406a73db1f138c49832a41fe420345010088056d76fe5021396b8",
-    "dokumen": "57860cfa7216a693d1f16c5007b0846228ed87215211852f72818f1f210d9bbc"
+    "dokumen": "14ffc8390043b623bfa4e821901c8d67ae4a3e41b259c5cffd0419d8090c7724"
   }
 }
