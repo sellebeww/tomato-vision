@@ -8,6 +8,7 @@ import pandas as pd
 from PIL import Image, ImageOps
 from src.config import ROOT_DIR, DATA_DIR, CLASS_NAMES, RAW_DATA_DIR, resolve_path
 from src.dataset_split import assign_group_splits, assign_locked_splits, validate_splits
+from src.provenance import annotate
 
 LABEL_COLUMNS = ["filepath", "sha256", "group_id", "label", "approved", "source", "notes"]
 
@@ -188,8 +189,9 @@ def prepare(mode="own", seed=42):
         for j in range(i):
             if splits[i] != splits[j] and (hashes[i]^hashes[j]).bit_count() <= 4:
                 raise ValueError("Near duplicate across splits; review source photos before preparing")
-    result=result.sort_values("filepath").reset_index(drop=True)
+    result=annotate(result.sort_values("filepath").reset_index(drop=True))
     settings={"mode":mode,"seed":seed,
+              "provenance_counts":result.provenance_status.value_counts().to_dict(),
               "classes":CLASS_NAMES,"dhash_distance":4,
               "label_policy":"owner-approved labels",
               "group_policy":"fruit ID plus audited sessions and conservative dHash connected components",

@@ -306,11 +306,13 @@ def export_model(run, out_dir, model_id, info, check_images, release_dir=None):
     return entry
 
 
-def write_fixture(run, path):
-    """Golden cases produced by the real Python predictor (tests/js_parity.mjs). >= 10 per model."""
+def write_fixture(run, path, photos):
+    """Golden cases produced by the real Python predictor (tests/js_parity.mjs). >= 10 per model.
+
+    photos: non-test photos of the exported study; downscaled copies of them end up in the fixture file."""
     from src.predict import Predictor
     predictor = Predictor(run)
-    sources = sorted(Path(p) for p in pd.read_csv(ROOT_DIR / "outputs/experiments/own_v1/baseline/dataset/manifest.csv").filepath)
+    sources = sorted(Path(p) for p in photos)
     sizes = [(150, 200), (200, 150), (128, 128), (100, 100), (64, 48), (40, 160), (200, 100), (129, 127), (256, 256), (90, 150)]
     cases = []
 
@@ -470,7 +472,8 @@ def build_v2(site, examples_enabled=True, release_dir=RELEASE_DIR, study=STUDY_D
                 "accuracy_wilson95_mean_seed", "accuracy_session_bootstrap95", "oof_images_per_seed")},
                 "test": {k: tested[k] for k in ("accuracy", "macro_f1", "accuracy_wilson95_mean_seed", "n_images")}}
         models.append(export_model(run, out, model_id, info, check, release_dir if role == "selected" else None))
-        fixtures.append((run, Path(fixture_dir) / f"web_parity_{model_id}.json"))
+        fixtures.append((run, Path(fixture_dir) / f"web_parity_{model_id}.json",
+                         frame[frame.role == "dev"].filepath.tolist()))
     atomic_json(site / "data" / "models.json", {"default": selection["selected"], "models": models})
     if release_dir is not None:
         write_release_manifest(release_dir, selection["selected"], [m["id"] for m in models if m.get("keras_release_file")])
@@ -553,7 +556,7 @@ def build_single_split(site, examples_enabled=True, release_dir=RELEASE_DIR, stu
         info = {"role": role, "label": candidate["name"],
                 "validation": {k: validation[k] for k in ("accuracy", "macro_f1", "loss", "n_images")}}
         models.append(export_model(run, out, candidate["name"], info, check, release_dir if role == "selected" else None))
-        fixtures.append((run, Path(FIXTURE_DIR) / f"web_parity_{candidate['name']}.json"))
+        fixtures.append((run, Path(FIXTURE_DIR) / f"web_parity_{candidate['name']}.json", val_rows.filepath.tolist()))
         predictions = pd.read_csv(run / "validation_predictions.csv")
         config = meta["config"]
         rows.append({"name": candidate["name"], "role": role, "architecture": config["architecture"],
@@ -608,14 +611,14 @@ def run_export(site=SITE_DIR, examples=True, fixtures=True, release_dir=RELEASE_
         for old in (site / "img").glob("learning_curve_*.png"):
             old.unlink()
         models, cases = build_single_split(site, examples, release_dir, study)
-        cases = [(run, fixture_dir / path.name) for run, path in cases]
+        cases = [(run, fixture_dir / path.name, photos) for run, path, photos in cases]
     for model in models:
         print(f"Exported {model['id']}: {model['weights_bytes']/1e6:.2f} MB, Keras parity error {model['keras_parity_max_abs_error']:.2e}")
     if fixtures:
         for old in fixture_dir.glob("web_parity*.json"):
             old.unlink()
-        for run, path in cases:
-            print(f"Wrote {write_fixture(run, path)} parity cases to {_display_path(path)}")
+        for run, path, photos in cases:
+            print(f"Wrote {write_fixture(run, path, photos)} parity cases to {_display_path(path)}")
     print("Wrote", _display_path(site / "model_info.json"))
     print("Next: node tests/js_parity.mjs --write-info   # records the measured JavaScript parity in model_info.json")
     print(f"Done in {time.monotonic() - started:.0f} s")

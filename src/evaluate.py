@@ -7,6 +7,9 @@ from src.config import CLASS_NAMES, resolve_path
 from src.manifest import load_bundle
 from src.preprocessing import load_arrays
 
+def is_camera_data(dataset):
+    return 'original_camera_verified' in (dataset.get('provenance_counts') or {})
+
 def temperature_scale(probs, temperature=1.0):
     probs=np.asarray(probs)
     if not np.isfinite(temperature) or temperature<=0:
@@ -105,6 +108,8 @@ def evaluate_run(run,robustness=True):
     df,dataset=load_bundle(run/"dataset")
     if 'development_fold' in dataset:
         raise ValueError('Development CV run: scoring the locked test is prohibited')
+    if is_camera_data(dataset):
+        raise ValueError('Camera research data: its locked test is scored once by src.cv_study (docs/EKSPERIMEN.md)')
     if dataset["fingerprint"] != meta["dataset_fingerprint"] or meta["classes"] != CLASS_NAMES:
         raise ValueError("Model metadata does not match dataset/class order")
     model=tf.keras.models.load_model(run/"model.keras",compile=False)

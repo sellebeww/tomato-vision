@@ -50,8 +50,8 @@ def import_own_photo(raw, name):
     if not raw or len(raw)>10_000_000:
         raise ValueError('Batas file 10 MB.')
     with Image.open(io.BytesIO(raw)) as image:
-        suffix={'JPEG':'.jpg','PNG':'.png','WEBP':'.webp'}.get(image.format)
-        if not suffix or getattr(image,'n_frames',1)!=1:
+        suffix={'JPEG':'.jpg','MPO':'.jpg','PNG':'.png','WEBP':'.webp'}.get(image.format)
+        if not suffix or (getattr(image,'n_frames',1)!=1 and image.format!='MPO'):
             raise ValueError('Gunakan JPG, PNG, atau WebP statis.')
         if image.width*image.height>25_000_000 or min(image.size)<32:
             raise ValueError('Dimensi harus minimal 32 piksel dan maksimal 25 megapiksel.')

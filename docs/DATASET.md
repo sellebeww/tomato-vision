@@ -1,20 +1,20 @@
 # Dataset card dan protokol pengumpulan
 
-## Pembaruan UTS — 14 Oktober 2026
+## Pembaruan 14 Oktober 2026
 
 Pemilik mengonfirmasi seluruh 82 foto unik sebagai foto sendiri di rumah,
 menggunakan iPhone 13. Semua tersedia dalam satu folder aktif `data/raw/`
 (60 PNG dan 22 JPEG); `data/annotations.csv` telah diperbarui ke jalur tersebut.
 Sumber lama tetap tersedia agar bundle/model historis dapat dibaca.
 Seluruh 22 JPEG telah diperiksa satu per satu secara visual dan diberi label segar.
-Alasan dan ketidakpastian disimpan di `submission/uts/visual_review_22.csv`. Anotasi aktif kini menerima
+Alasan tiap label tidak lagi disimpan sebagai berkas di proyek. Anotasi aktif kini menerima
 82 foto untuk split 70/6/6; 22 label tersebut adalah anotasi visual,
 bukan verifikasi kondisi fisik. Semua JPEG tetap satu grup training. Sumber primer dikonfirmasi
 melalui keterangan pemilik; ID buah lintas sesi dan kriteria label terperinci
 belum terdokumentasi. Tanggal pemotretan tidak tercatat dan jumlah buah tidak
 dapat dipastikan. Kendala nyata: terkadang lupa memotret secara rutin.
 
-Laporan dan EDA UTS terbaru berada di `submission/uts/`. Uraian bertanggal lebih
+Uraian bertanggal lebih
 lama di bawah merupakan riwayat proyek, termasuk pemakaian label JPEG sebelum
 status review diperbaiki; bukan status training aktif sekarang.
 
@@ -157,12 +157,12 @@ eksploratif, bukan bukti peningkatan akurasi independen: validasi hanya dua sesi
 dan juga dipakai untuk early stopping. Test terkunci tidak dievaluasi dan model
 demo tidak diganti. Penambahan foto dari buah/sesi baru masih diperlukan.
 
-### Paket dataset tunggal (`submission/dataset/`)
+### Paket dataset tunggal (`data/arsip_dataset/`)
 
 Seluruh 229 gambar kini ada dalam satu paket dengan satu tabel induk,
 `labels.csv`, dan satu pola nama (huruf kecil, nomor tiga digit, label di
 akhir). Rincian kolom, aturan pemakaian, dan panduan meninjau label ada di
-`submission/dataset/README.md`.
+`data/arsip_dataset/README.md`.
 
 | Nama berkas (semua di `images/`) | Jumlah |
 |---|---|
@@ -209,3 +209,70 @@ grup, tambahan ini memperberat kelas segar di training tetapi tidak menambah
 jumlah buah/sesi independen. Hasil lama (60 sumber, 48/6/6) belum dilatih ulang
 dengan data ini.
 
+
+## Penambahan 300 foto (25 November 2026)
+
+300 foto dari `100_Tomat_300_Foto` (100 buah × segar/tidak_segar/busuk) ditambahkan sebagai
+`own_208`–`own_507`. Satu buah = satu grup (`own:tomat_NNN`), split per buah 70/15/15 (seed 20261125);
+test terkunci lama tidak berubah. Status asalnya ada di bagian berikut; klaim awal "data primer" dan
+"tidak diedit" sudah dicabut. Model belum dilatih ulang dengan data ini.
+
+## Audit asal dan seleksi (30 November 2026)
+
+Seluruh 509 foto dari tiga sumber diperiksa ulang. Dataset kurasi terbaru ada di
+`data/kurasi_rumah/` (rincian di `README.md` dan `seleksi.csv` di folder itu). Bagian ini
+menggantikan status dataset pada uraian bertanggal lebih lama.
+
+### Status provenance
+
+| Sumber | Foto | Status | Bukti kamera |
+|---|---:|---|---|
+| `data/raw/` (`own_208`–`own_507`) | 300 | Personal Photo, AI-Processed (Owner-Attested) | tidak ada |
+| Dataset_Tomat_200_Revisi_Rumah | 200 | Personal Photo, AI-Processed (Owner-Attested) | tidak ada |
+| Seri_Tomat_Sintetis | 9 | AI-Generated | tidak berlaku |
+
+Original Camera Verified: 0. Definisi status, deklarasi pemilik, bukti teknis, keterbatasan, dan
+paragraf pengungkapan: [PROVENANCE.md](PROVENANCE.md). Foto-foto ini bukan data primer yang belum
+diproses; kelayakannya untuk IS794 ditentukan dosen. Bundle dari `python -m src.manifest` mencatat
+`provenance_status` per foto.
+
+### Sesi kamera K2 (disiapkan 30 November 2026, belum ada foto)
+
+Dataset akhir yang berbukti pemotretan dibangun hanya dari sesi baru ini. Prosedur lengkap:
+[PEMOTRETAN.md](PEMOTRETAN.md).
+
+| Lapisan | Lokasi | Status |
+|---|---|---|
+| Berkas asli iPhone (hanya-baca) dan registri hash | `data/asli_kamera/` | 0 foto |
+| Salinan training tanpa EXIF, asal turunan, bundle | `data/dataset_k2/<id>/` | belum dibangun |
+| Foto lama per status | `data/kurasi_rumah/status/` | 500 diolah AI (deklarasi pemilik), 9 AI-generated |
+
+```bash
+python -m scripts.ingest_kamera impor ~/Pictures/impor_k2/K2-* --pemotret "Nama"
+python -m scripts.ingest_kamera status
+python -m scripts.ingest_kamera bangun --final     # 45 buah, 15 per kelas, 180 foto
+```
+
+Hanya dataset ini yang dipakai sebagai data penelitian; alurnya di [EKSPERIMEN.md](EKSPERIMEN.md). Bagian lain
+dokumen ini adalah riwayat dataset lama.
+
+Impor menolak berkas tanpa metadata iPhone, hasil ekspor yang diperkecil, tanggal di luar sesi, foto
+lama, foto ganda, dan urutan kondisi yang tidak masuk akal. Metadata adalah bukti pendukung, bukan
+jaminan: EXIF dapat diubah, sehingga foto kartu, salinan berkas asli, dan catatan harian tetap diperlukan.
+
+### Set utama saat ini
+
+Set `utama`: **117 foto, 39 per kelas, 39 buah** (tiga kondisi per buah), hanya dari `data/raw/`,
+status Personal Photo, AI-Processed (Owner-Attested). Split per buah: train 81, val 18, test 18.
+Bundle training: `data/training/utama/bundle` (isi foto dan split sama dengan
+`data/prepared/ca0d617efe5a252c`, memakai salinan di lapisan training).
+Integritas foto dan catatan: [INTEGRITY.md](INTEGRITY.md); periksa dengan `python -m src.integrity verify`.
+
+```bash
+python -m src.train --dataset data/training/utama/bundle --run outputs/experiments/utama
+```
+
+Di luar set utama: 44 foto cadangan (layak, ditahan agar seimbang), 61 menunggu konfirmasi pemilik,
+78 ditolak (kuning/jingga atau berlekuk dalam). Set `pendamping` (127) dan `sintetis` (9) terpisah.
+Kriteria: satu tomat utuh, merah sampai merah-jingga, bulat, lonjong, atau sedikit bergaris, kondisi
+terbaca; teras dan kebun diterima. Penilaian oleh satu penilai (asisten AI). Model belum dilatih ulang.

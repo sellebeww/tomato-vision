@@ -138,5 +138,18 @@ class GraphExportTests(unittest.TestCase):
         self.assertIn("SeparableConv2D", SUPPORTED_LAYERS)
 
 
+class FixtureTests(unittest.TestCase):
+    def test_fixture_uses_photos_of_the_exported_study(self):
+        # Tidak boleh bergantung pada manifest studi lama (own_v1) yang tidak ada di komputer lain.
+        import tempfile
+        from PIL import Image
+        from src.export_web import write_fixture
+        with tempfile.TemporaryDirectory() as tmp:
+            photo = Path(tmp, "uji.png")
+            Image.new("RGB", (80, 60), (200, 40, 30)).save(photo)
+            run = ROOT_DIR / "models/release/baseline_augmented"
+            self.assertEqual(write_fixture(run, Path(tmp, "kasus.json"), [str(photo)]), 13)
+
+
 if __name__ == "__main__":
     unittest.main()

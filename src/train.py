@@ -124,6 +124,7 @@ def train_run(dataset,run,config):
           "calibration":calibration,
           "temperature_note":calibration['note'],
           "dataset_fingerprint":data_meta["fingerprint"],"mode":data_meta["mode"],
+          "provenance_counts":data_meta.get("provenance_counts"),
           "best_epoch":history["best_epoch"],"epochs_run":len(history["loss"]),
           "elapsed_seconds":time.monotonic()-started,"train_unique":len(train),
           "train_draws_per_epoch":3*max(config.train_samples_per_class,int(np.bincount(y).max())),"model_parameters":model.count_params(),

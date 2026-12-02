@@ -7,11 +7,12 @@ Judul: **Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar,
 Dari folder proyek, gunakan Python environment yang sudah dipasang:
 
 ```bash
-venv/bin/python -m src.check --deep
-venv/bin/python -m src.app
+.venv/bin/python -m src.check --deep
+.venv/bin/python -m src.app
+.venv/bin/python -m src.app --run outputs/experiments/k2/final/seed42   # model studi kamera, bila sudah ada
 ```
 
-Jika memakai environment baru, ganti `venv/bin/python` dengan interpreter yang
+Jika memakai environment lain, ganti `.venv/bin/python` dengan interpreter yang
 aktif sesuai README. Buka http://127.0.0.1:7860. Server hanya menerima koneksi
 localhost. Port yang terpakai dapat diganti dengan `--port 7861`.
 
@@ -70,8 +71,8 @@ hanya contoh yang benar.
 ## Pengujian pengembang
 
 ```bash
-venv/bin/python -m unittest discover -s tests -v
-venv/bin/python tests/http_smoke.py
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python tests/http_smoke.py
 ```
 
 Tes HTTP memerlukan server pada port 7860 dan tidak menyimpan label. Tes unit

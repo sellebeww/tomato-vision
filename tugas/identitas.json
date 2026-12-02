@@ -1,0 +1,19 @@
+{
+  "judul": "Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol",
+  "tahap": "Final Project (Week 13–14)",
+  "kelas": "D",
+  "grup": "UBUR UBUR IKAN LELE",
+  "nomor_grup": "Group 9",
+  "pemotret": "Vassel Goleyu",
+  "anggota": [
+    "Vassel Goleyu / 00000138850",
+    "Leonarto / 00000126969",
+    "Javier / 00000124728",
+    "Gary / 00000081808",
+    "Revelyne Nadya / 00000134182"
+  ],
+  "ai_tools": [
+    "Claude Code (Anthropic): membantu audit proyek serta menulis kode pipeline data, evaluasi, pengujian, dokumentasi, dan penyusun berkas laporan."
+  ],
+  "analisis_tim": []
+}

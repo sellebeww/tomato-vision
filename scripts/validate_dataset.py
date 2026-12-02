@@ -1,4 +1,4 @@
-"""Periksa paket submission/dataset: penamaan, keunikan, hash, split, dan berkas yatim."""
+"""Periksa paket data/arsip_dataset: penamaan, keunikan, hash, split, dan berkas yatim."""
 import argparse
 import csv
 import hashlib
@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CLASSES = {"segar", "tidak_segar", "busuk"}
 NAME = {
-    "own": re.compile(r"^images/(?P<id>(?:own|ref)_\d{3})_(?P<label>segar|tidak_segar|busuk)\.(?:png|jpeg)$"),
+    "own": re.compile(r"^images/(?P<id>(?:own|ref)_\d{3})_(?P<label>segar|tidak_segar|busuk)\.(?:png|jpe?g)$"),
     "unlabeled": re.compile(r"^images/(?P<id>ref_\d{3})\.jpeg$"),
 }
 
@@ -61,7 +61,7 @@ def check(folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", nargs="?", default="submission/dataset")
+    parser.add_argument("folder", nargs="?", default="data/arsip_dataset")
     args = parser.parse_args()
     problems, rows = check(ROOT / args.folder)
     print(json.dumps({"images": len(rows), "problems": problems}, indent=2, ensure_ascii=False))

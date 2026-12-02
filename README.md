@@ -1,67 +1,158 @@
 <p align="center"><img src="web/logo.png" alt="Tomato Vision" width="120"></p>
 
-# Tomato Vision
+<h1 align="center">Tomato Vision</h1>
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sellebeww/tomato-vision/blob/main/notebooks/tomato_vision_colab.ipynb)
-[![Deploy demo](https://github.com/sellebeww/tomato-vision/actions/workflows/pages.yml/badge.svg)](https://github.com/sellebeww/tomato-vision/actions/workflows/pages.yml)
-![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
-![TensorFlow 2.16.1](https://img.shields.io/badge/TensorFlow-2.16.1-orange)
+<p align="center"><b>Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol</b></p>
 
-**Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol**
+<p align="center">
+  <a href="https://colab.research.google.com/github/sellebeww/tomato-vision/blob/main/notebooks/tomato_vision_colab.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"></a>
+  <a href="https://github.com/sellebeww/tomato-vision/actions/workflows/pages.yml"><img src="https://github.com/sellebeww/tomato-vision/actions/workflows/pages.yml/badge.svg" alt="Deploy demo"></a>
+  <img src="https://img.shields.io/badge/python-3.11-blue" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/TensorFlow-2.16.1-orange" alt="TensorFlow 2.16.1">
+</p>
 
-**Demo online: https://sellebeww.github.io/tomato-vision/**
+<p align="center"><b>Demo online: <a href="https://sellebeww.github.io/tomato-vision/">sellebeww.github.io/tomato-vision</a></b></p>
 
-CNN dari nol (TensorFlow/Keras) yang menilai **kondisi visual** satu tomat: `segar`, `tidak_segar`, atau `busuk`. Keluarannya dugaan, probabilitas, dan penanda **perlu tinjauan**; bukan penilaian keamanan pangan.
+<p align="center"><img src="docs/poster.png" alt="Poster Tomato Vision" width="560"></p>
 
-## Sekilas
+Proyek kelompok **IS794 Deep Learning** (Kelas D, Grup 9 "Ubur Ubur Ikan Lele"), Program Studi Sistem Informasi, Universitas Multimedia Nusantara.
 
-- **Dari nol:** CNN dilatih dengan TensorFlow/Keras tanpa bobot pretrained, dari 82 foto berlabel (dataset kecil). Dataset kini berisi 229 foto milik sendiri yang seluruhnya berlabel (`python -m src.manifest`); model demo belum dilatih ulang dengan 229 foto.
-- **Evaluasi jujur:** data dibagi per sesi pemotretan agar tidak bocor antar split, dan test terkunci belum dibuka.
-- **Privat:** model berjalan di browser lewat JavaScript (GitHub Pages tidak bisa menjalankan Python), jadi foto tidak diunggah ke server mana pun. Versi TensorFlow asli: `python -m src.predict` atau notebook Colab.
+---
 
-| | |
-|---|---|
-| ![Halaman utama demo](docs/screenshots/demo-1-beranda.png) | ![Hasil prediksi](docs/screenshots/demo-2-prediksi.png) |
-| **Halaman utama.** Ringkasan proyek dan status model. | **Prediksi.** Pilih foto atau coba foto contoh; hasil berupa probabilitas per kelas. |
-| ![Tab dataset](docs/screenshots/demo-3-dataset.png) | ![Tab evaluasi](docs/screenshots/demo-4-evaluasi.png) |
-| **Dataset.** Distribusi kelas, pembagian per sesi, dan audit kebocoran data. | **Evaluasi.** Akurasi, confusion matrix, dan prediksi per foto, lengkap dengan batas klaimnya. |
+## Overview
 
-<p align="center"><img src="docs/screenshots/demo-5-ponsel.png" alt="Tampilan di ponsel" width="260"><br><sub>Tampilan di ponsel.</sub></p>
+Penilaian kesegaran tomat dengan mata bersifat subjektif. Proyek ini melatih **CNN dari bobot acak** (TensorFlow/Keras, tanpa pretrained) untuk menilai **kondisi visual** satu tomat dari fotonya: `segar`, `tidak_segar`, atau `busuk`. Keluarannya berupa dugaan kelas, probabilitas, dan penanda **perlu tinjauan**; bukan penilaian keamanan pangan.
 
-> Hasil masih indikasi awal: validation hanya 6 foto dari 2 sesi, jadi angka tinggi belum membuktikan model akan akurat pada foto baru.
+- **Pertanyaan penelitian:** (1) apakah CNN dari nol dapat membedakan tiga kondisi tomat, dan (2) bagaimana mengujinya pada data kecil tanpa terkecoh oleh foto buah yang sama atau latar foto.
+- **Data:** 300 foto dari 100 buah (tiga kondisi per buah), lihat [Dataset](#dataset).
+- **Metode:** tiga kandidat CNN, validasi silang per buah (5 fold x 3 seed), tiga pembanding sederhana, dan uji terkunci yang dinilai **satu kali**.
+- **Hasil utama:** CNN terpilih mencapai **65,9%** akurasi pada 45 foto uji terkunci (acak: 33,3%; pembanding terbaik: 48,9%).
 
-Isi: [Coba demo](#coba-demo) · [Cara kerja](#cara-kerja) · [Jalankan versi TensorFlow](#jalankan-versi-tensorflow) · [Hasil dan keterbatasan](#hasil-dan-keterbatasan) · [Struktur repo, tes, dan data](#struktur-repo-tes-dan-data)
+### Key Features
 
-## Coba demo
+- **Dari nol:** tanpa bobot pretrained; CPU saja sudah cukup.
+- **Evaluasi tahan kebocoran:** satu buah tidak pernah berada di lebih dari satu split atau fold; pembanding "latar saja" mengukur seberapa jauh latar membocorkan label.
+- **Protokol dibekukan:** aturan pemilihan model ditulis sebelum training dan data uji tidak dibuka sampai pemilihan selesai.
+- **Privat:** demo web menjalankan model di browser lewat JavaScript, jadi foto tidak diunggah ke server mana pun.
+- **Teruji:** kesamaan Keras, Python, dan JavaScript dicek otomatis di CI (selisih probabilitas < 1e-6).
 
-Buka halaman demo, pilih atau seret satu atau beberapa foto tomat (JPG, PNG, WebP; hingga 20 foto, maks. 10 MB per foto), lalu klik **Analisis foto**. Demo menampilkan:
+## Key Contributions
 
-- dugaan kelas dan probabilitas ketiga kelas,
-- penanda **Perlu tinjauan** bila model ragu, hasil berubah pada variasi ringan, atau kualitas foto rendah,
-- foto contoh dari split validation (test terkunci tidak dipublikasikan), serta tab dataset, training, dan evaluasi.
+- Protokol evaluasi yang jujur untuk data kecil: pembagian per buah, validasi silang bergrup, pembanding sederhana, dan uji kunci sekali pakai.
+- Bukti bahwa **augmentasi** menentukan: tanpa augmentasi akurasi validasi silang tertahan di 33% (setara acak), dengan augmentasi 66,8%.
+- Ekspor model Keras ke inferensi JavaScript murni yang terbukti sama dengan Keras, sehingga demo statis di GitHub Pages tetap privat.
+- Audit data otomatis: duplikat, kebocoran antar split, bias latar, status asal foto (provenance), dan segel integritas berkas.
 
-**Privasi:** foto diproses sepenuhnya di browser Anda dan tidak dikirim ke server mana pun. Halaman demo tidak memuat skrip atau font dari pihak ketiga; tautan ke README dan Colab hanya tautan biasa.
-Kotak **Tentang demo ini** di halaman menjelaskan hal yang sama beserta angka paritasnya.
-
-## Cara kerja
+## Project Architecture / Research Workflow
 
 ```text
-foto sendiri + label
-        │
-        ▼
- training TensorFlow/Keras  ──►  model.keras  ──►  python -m src.predict   (TensorFlow asli: lokal / Colab)
- (CPU, seed tetap)                    │
-                                      │ python -m src.export_web
-                                      ▼
+1 Dataset 3 kondisi/buah -> 2 Cek hash & label -> 3 Audit kebocoran & bias -> 4 Kunci data uji per buah -> 5 CV 5 fold x 3 seed
+        -> 6 Pilih model (aturan awal) -> 7 Latih ulang di development -> 8 UJI SATU KALI -> 9 Analisis & pembanding -> 10 Demo CLI / web
+```
+
+```text
+foto + label
+     |
+     v
+ training TensorFlow/Keras  -->  model.keras  -->  python -m src.predict   (TensorFlow asli: lokal / Colab)
+ (CPU, seed tetap)                    |
+                                      | python -m src.export_web
+                                      v
                         bobot float32 + graf (model.json, weights.bin)
-                                      │
-                                      ▼
+                                      |
+                                      v
                    inferensi JavaScript murni di browser (GitHub Pages)
 ```
 
-GitHub Pages hanya menyajikan file statis dan tidak dapat menjalankan Python atau TensorFlow. Karena itu bobot model Keras diekspor (BatchNorm dilipat ke konvolusi), lalu dijalankan oleh `site/tomato-core.js` di browser. Kode JavaScript meniru preprocessing Python (orientasi EXIF → RGB → letterbox 128×128 → [0,1]), diagnostik kualitas foto, dan logika "perlu tinjauan".
+| Tahap | Input | Output | Tools |
+|---|---|---|---|
+| Audit data | foto, label | laporan duplikat, kebocoran, bias | `scripts/audit_dataset.py` |
+| Studi | dataset beku | pemilihan model, CV, uji terkunci | `src/cv_study.py` |
+| Ekspor | model Keras | `site/` (JavaScript) | `src/export_web.py` |
+| Pakai | foto baru | dugaan + probabilitas + tinjauan | `src/predict.py`, demo web |
 
-Kesamaan hasil tidak diasumsikan, tetapi diuji. Angka berikut dihasilkan otomatis (`python -m src.export_web`, lalu `node tests/js_parity.mjs --write-info`) dan disalin ke sini oleh `python -m scripts.sync_docs`; jangan diedit tangan:
+## Installation
+
+Python **3.11** (diuji: 3.11.9, macOS arm64). CPU saja; GPU tidak diperlukan.
+
+```bash
+git clone https://github.com/sellebeww/tomato-vision.git
+cd tomato-vision
+python3.11 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt
+```
+
+Tanpa instalasi: buka [notebook Colab](https://colab.research.google.com/github/sellebeww/tomato-vision/blob/main/notebooks/tomato_vision_colab.ipynb) (belum diuji di Colab; isinya sudah dijalankan lokal).
+
+## Dataset
+
+| | |
+|---|---|
+| Jumlah | **300 foto** dari **100 buah**, tiga kondisi per buah (`segar`, `tidak_segar`, `busuk`) |
+| Pembagian | development 255 foto (85 per kelas) dan **uji terkunci 45 foto** (15 per kelas, 15 buah) |
+| Format | JPG/PNG; label dan hash SHA-256 di `labels.csv` |
+| Pembagian per buah | satu buah hanya berada di satu peran/fold |
+
+**Asal foto (dicatat apa adanya):** menurut pernyataan pemilik, foto tomat diambil sendiri dengan iPhone lalu diolah dengan ChatGPT. Berkas asli kamera dan EXIF tidak tersedia, sehingga statusnya **Personal Photo, AI-Processed (Owner-Attested)** dan jumlah foto "Original Camera Verified" adalah 0. Kelayakannya sebagai data primer ditentukan dosen. Rincian: [docs/PROVENANCE.md](docs/PROVENANCE.md) dan [docs/DATASET.md](docs/DATASET.md).
+
+Foto tidak ikut repo (`data/raw/` ada di `.gitignore`); hanya 6 foto validation yang diterbitkan sebagai contoh demo (`site/examples/`, tanpa EXIF).
+
+## Training
+
+```bash
+# studi lengkap (perlu foto di data/raw/; --root = folder studi yang baru)
+R=outputs/experiments/foto_lama
+python -m src.cv_study --root $R protocol --foto-lama
+python -m src.cv_study --root $R sweep
+python -m src.cv_study --root $R summarize
+python -m src.cv_study --root $R select
+python -m src.cv_study --root $R final
+python -m src.cv_study --root $R test       # menilai data uji terkunci SATU kali
+
+# training satu kali dan prediksi
+python -m src.pipeline --output outputs/experiments/saya_v1
+python -m src.predict foto.jpg --run outputs/experiments/saya_v1/baseline
+```
+
+Seed 42, operasi deterministik, CPU. Setiap run menyimpan versi runtime, konfigurasi, snapshot source, dan hash data; direktori output harus baru (model lama tidak ditimpa). Rincian per langkah: [docs/EKSPERIMEN.md](docs/EKSPERIMEN.md). Hasil bit-per-bit lintas perangkat tidak dijamin.
+
+## Results
+
+### Studi akhir (300 foto, 100 buah)
+
+Akurasi pada **45 foto uji terkunci** (dinilai satu kali):
+
+| Model | Akurasi | Macro-F1 |
+|---|---:|---:|
+| Tebakan mayoritas | 33,3% | 0,167 |
+| Latar saja | 37,8% | 0,364 |
+| Fitur warna | 48,9% | 0,486 |
+| **CNN baseline + augmentasi (terpilih)** | **65,9%** (+/- 9,0 antar seed) | **0,655** |
+
+Validasi silang per buah (5 fold x 3 seed):
+
+| Konfigurasi | Parameter | Akurasi validasi | Macro-F1 |
+|---|---:|---:|---:|
+| baseline | 423.619 | 33,2% | 0,286 |
+| **baseline + augmentasi** | 423.619 | **66,8%** | 0,662 |
+| regularized (GroupNorm) | 96.019 | 38,2% | 0,344 |
+
+Confusion matrix uji terkunci (gabungan 3 seed; baris = sebenarnya, kolom = prediksi):
+
+| | segar | tidak_segar | busuk |
+|---|---:|---:|---:|
+| **segar** | 27 | 7 | 11 |
+| **tidak_segar** | 14 | 25 | 6 |
+| **busuk** | 7 | 1 | 37 |
+
+Recall: busuk 82%, segar 60%, tidak segar 56%. Uji ketahanan: buram 64,4%, gelap 54,8%, terang 53,3%.
+
+**Pembahasan.** Augmentasi adalah faktor paling berpengaruh. Kelas busuk paling mudah dikenali (lesi jelas); segar dan tidak segar sering tertukar. **Batas klaim:** 45 foto uji dan 100 buah membuat hasil ini indikatif, bukan bukti kinerja pada foto baru; ketiga kondisi tiap buah berlatar hampir identik, dan asal foto belum terverifikasi kamera.
+
+### Model pada demo web
+
+Demo web saat ini menjalankan model dari eksperimen terpisah yang lebih awal (`own_v4_ref22`, 82 foto), bukan model studi akhir di atas. Angka bagian ini dihasilkan otomatis oleh `python -m scripts.sync_docs`; jangan diedit tangan.
 
 <!-- model_info:start -->
 Diambil otomatis dari [`site/model_info.json`](site/model_info.json) (model `baseline_augmented`, diekspor 9 Oktober 2026):
@@ -70,86 +161,6 @@ Diambil otomatis dari [`site/model_info.json`](site/model_info.json) (model `bas
 - Ekspor vs Keras: selisih maksimum probabilitas 6.7e-07 (gerbang ekspor: 1.0e-04).
 - JavaScript vs Keras (13 kasus uji, `tests/js_parity.mjs`): selisih maksimum keluaran jaringan **8.3e-07** (batas uji 1.0e-04); termasuk pengubahan ukuran foto, selisih probabilitas maksimum **5.8e-07** (batas 1.0e-02).
 <!-- model_info:end -->
-
-Tes yang menjaga kesamaan ini:
-
-| Tes | Yang dibandingkan |
-|---|---|
-| `python -m unittest tests.test_web_export` | graf yang diekspor vs keluaran Keras tersimpan |
-| `node tests/js_parity.mjs` | JavaScript vs prediktor Python (tensor input per byte, jaringan, probabilitas, status tinjauan) |
-| `python -m unittest tests.test_predict_vs_web` | `python -m src.predict` vs JavaScript pada foto contoh yang sama |
-| `node tests/site_smoke.mjs`, `node tests/site_about_smoke.mjs` | situs di Chrome: model, unggah, layar ponsel, tanpa request eksternal |
-
-## Jalankan versi TensorFlow
-
-Tiga jalur, dari yang paling mudah. Semuanya CPU saja; GPU tidak diperlukan. Model yang dijalankan adalah model Keras yang sama dengan sumber bobot demo (`models/release/`, disalin oleh `python -m src.export_web`).
-
-### 1. Colab (tanpa instalasi)
-
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sellebeww/tomato-vision/blob/main/notebooks/tomato_vision_colab.ipynb)
-
-Notebook meng-clone repo, memasang dependensi, meminta unggahan foto, menjalankan prediksi, dan menampilkan probabilitas.
-
-> **Belum diuji di Colab.** Isi notebook sudah dijalankan secara lokal (tanpa langkah clone, `pip install`, dan `files.upload` milik Colab). Semua versi di `requirements.txt` memiliki wheel Linux x86_64 untuk Python 3.11 dan 3.12 (dicek dengan `pip install --dry-run`), tetapi tidak untuk Python 3.13. Bila runtime Colab sudah 3.13, notebook memakai TensorFlow bawaan Colab dan menampilkan peringatan bahwa kombinasi itu belum diuji.
-
-### 2. Lokal dengan `predict.py`
-
-```bash
-git clone https://github.com/sellebeww/tomato-vision.git
-cd tomato-vision
-python3.11 -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
-python -m pip install -r requirements.txt
-
-python -m src.predict foto.jpg                  # satu foto
-python -m src.predict a.jpg b.png folder_foto/  # banyak foto dan/atau folder (tidak rekursif)
-python -m src.predict foto.jpg --json           # JSON lengkap; --output hasil.json untuk menyimpan
-```
-
-Contoh keluaran:
-
-```text
-foto.jpg
-  Dugaan      : tidak_segar (83.6%) -> PERLU TINJAUAN
-  Probabilitas: segar   0.0% | tidak_segar  83.6% | busuk  16.4%
-  - Prediksi berubah pada flip atau perubahan pencahayaan ringan.
-```
-
-Preprocessing dan ambang "perlu tinjauan" identik dengan demo web. File yang bukan gambar menghasilkan pesan jelas (`GAGAL: Bukan file gambar yang dapat dibaca…`), foto lain tetap diproses, dan kode keluar bernilai 1. Python **3.11** (diuji: 3.11.9); versi lain belum diuji. Versi paket dipin di [requirements.txt](requirements.txt); untuk versi transitif yang diuji di macOS arm64 ada `requirements-lock-macos-arm64.txt`.
-
-### 3. Reproduksi training
-
-Foto asli **tidak ikut repo** (`data/raw/` dan label pribadi ada di `.gitignore`). Hanya 6 foto validation yang diterbitkan sebagai contoh (`site/examples/`, tanpa metadata EXIF); foto test terkunci tidak diterbitkan. Untuk mengulang training Anda perlu foto sendiri:
-
-```bash
-# letakkan foto JPG/PNG/WebP di data/raw/, lalu beri label dan ID buah
-python -m src.manifest --init-labels
-python -m src.app --labels-only            # aplikasi pelabelan lokal, http://127.0.0.1:7860
-
-# training satu kali (seed 42, direktori output harus baru; model lama tidak ditimpa)
-python -m src.pipeline --output outputs/experiments/saya_v1
-python -m src.predict foto.jpg --run outputs/experiments/saya_v1/baseline
-```
-
-Seed 42 dan operasi deterministik diaktifkan, tetapi hasil bit-per-bit lintas perangkat atau versi TensorFlow tidak dijamin. Setiap run menyimpan versi runtime, konfigurasi, snapshot source, dan hash data. Validation/test tidak diaugmentasi dan hyperparameter tidak boleh diubah berdasarkan test.
-
-**Ekspansi dataset lokal (7 Oktober 2026):** tersedia 360 variasi training baru,
-120 per kelas, di `data/augmented/own_v3_360/`. CSV gabungannya memuat 420 gambar
-(60 foto asli + 360 augmentasi). Pipeline umum kini menjaga grup sesi dan enam
-foto test terkunci. Variasi bukan buah baru atau bukti peningkatan akurasi;
-lihat [dataset card dan perintah reproduksi](docs/DATASET.md#ekspansi-dataset-7-oktober-2026).
-
-**Penggabungan foto primer (9 Oktober 2026):** 22 foto di `data/reference_import/` digabung sebagai `segar`; manifest baru `data/prepared/ff822adef8db3ae5` (82 foto: 70 train / 6 val / 6 test terkunci). Dilatih ulang di `outputs/experiments/own_v4_ref22/`; validation hanya enam foto, jadi hasilnya bukan bukti peningkatan. Sejak 9 Oktober 2026 demo web menjalankan kandidat terpilih `baseline_augmented` (dengan `regularized` sebagai pembanding), diekspor dengan `python -m src.export_web --study own_v4_ref22`; test terkunci tetap belum dinilai. Lihat [catatan dataset](docs/DATASET.md#penggabungan-foto-primer-9-oktober-2026).
-
-Studi evaluasi `own_v2` (validasi silang 5 fold berbasis sesi × 5 seed, protokol dibekukan sebelum training) dijalankan oleh satu perintah yang bisa dilanjutkan bila terputus:
-
-```bash
-nohup caffeinate -i bash scripts/run_own_v2.sh > outputs/experiments/own_v2/driver.log 2>&1 &
-```
-
-Skrip ini menjalankan sweep (`python -m src.cv_study sweep`), lalu `scripts/finish_own_v2.py`: summarize → select (aturan yang sudah dideklarasikan) → refit final → test terkunci **satu kali** → ekspor demo → paritas JS → README dan draf laporan → semua tes. Hasilnya dicatat di `outputs/experiments/own_v2/release_status.md`. Satu run butuh puluhan menit di CPU, jadi studi lengkap berjalan sekitar satu hari. Setiap langkah menolak menimpa artefak sebelumnya. Rincian per langkah ada di docstring [src/cv_study.py](src/cv_study.py).
-
-## Hasil dan keterbatasan
 
 <!-- results:start -->
 Diambil otomatis dari [`site/data/report.json`](site/data/report.json) (studi `own_v4_ref22`, model demo web). Data: 82 foto berlabel dari 12 sesi; satu split tetap berbasis sesi: 70 train, 6 validation (sesi B05_linen, B08_beton), 6 test terkunci (sesi B06_talenan, B07_baja, belum dinilai).
@@ -162,64 +173,75 @@ Diambil otomatis dari [`site/data/report.json`](site/data/report.json) (studi `o
 Aturan seleksi: macro-F1 validation tertinggi, lalu loss validation terendah. Validation juga dipakai untuk early stopping, jadi skornya optimistis; dengan hanya 6 foto, satu foto salah mengubah akurasi 16,7%. Angka ini indikasi awal, bukan bukti generalisasi.
 <!-- results:end -->
 
-Keterbatasan yang harus dibaca sebelum memercayai angka apa pun:
+| | |
+|---|---|
+| ![Halaman utama demo](docs/screenshots/demo-1-beranda.png) | ![Hasil prediksi](docs/screenshots/demo-2-prediksi.png) |
+| **Halaman utama.** Ringkasan proyek dan status model. | **Prediksi.** Pilih foto; hasil berupa probabilitas per kelas. |
+| ![Tab dataset](docs/screenshots/demo-3-dataset.png) | ![Tab evaluasi](docs/screenshots/demo-4-evaluasi.png) |
+| **Dataset.** Distribusi kelas dan audit kebocoran. | **Evaluasi.** Akurasi, confusion matrix, dan batas klaim. |
 
-- **Data training sangat kecil:** 82 foto asli berlabel dari 12 grup sesi: 60 foto lama (20 per kelas) dan 22 foto primer impor berlabel `segar` oleh pemilik (9 Oktober 2026; satu latar, satu grup, kondisi tidak diperiksa per foto), sehingga kelas segar berlebih. Asal pengambilan sumber lama perlu bukti terpisah. Foto dalam satu sesi bukan sampel independen.
-- **Kebocoran sesi sudah ditemukan:** audit versi pertama (`own_v1`, split per "set") menunjukkan sesi `A_meja_kayu` (30 foto, kemungkinan satu buah yang sama) tersebar di train, validasi, dan test (18, 6, dan 6 foto). Karena itu akurasi 100% pada `own_v1` **tidak boleh dipakai sebagai bukti kinerja**. Studi `own_v2` memakai sesi sebagai grup sehingga satu sesi tidak pernah terpecah antar split.
-- **Test terkunci sangat kecil:** 6 foto (2 per kelas) dari 2 sesi (`B06_talenan`, `B07_baja`, dibekukan di `protocol.json`), jadi interval kepercayaannya sangat lebar; satu foto salah mengubah akurasi test sekitar 17 poin persen.
-- **Mudah gagal di luar kondisi data:** pencahayaan, latar, kamera, atau varietas yang berbeda dapat menurunkan akurasi. Uji robustness awal menunjukkan kinerja turun pada foto buram.
-- **Bukan detektor tomat:** model tidak mengenali non-tomat atau banyak buah. Pemeriksaan warna hanya menandai gambar yang hampir tanpa warna tomat; objek merah lain tetap bisa diberi probabilitas tinggi.
-- **Bukan jaminan keamanan pangan** dan belum siap produksi (`production_ready: false`). Probabilitas tinggi bukan bukti prediksi benar.
+### Memakai model
 
-## Struktur repo, tes, dan data
+```bash
+python -m src.predict foto.jpg                  # satu foto
+python -m src.predict a.jpg b.png folder_foto/  # banyak foto dan/atau folder
+python -m src.predict foto.jpg --json           # JSON lengkap
+```
 
 ```text
-src/             pipeline: manifest, split sesi, model, train, evaluate, cv_study, predict, export_web, app lokal
+foto.jpg
+  Dugaan      : tidak_segar (83.6%) -> PERLU TINJAUAN
+  Probabilitas: segar   0.0% | tidak_segar  83.6% | busuk  16.4%
+```
+
+Preprocessing dan ambang "perlu tinjauan" identik dengan demo web. Demo menerima JPG/PNG/WebP (hingga 20 foto, maks. 10 MB per foto) dan tidak memuat skrip atau font pihak ketiga.
+
+**Keterbatasan:** bukan detektor tomat (objek merah lain bisa mendapat probabilitas tinggi), mudah gagal pada pencahayaan/latar/kamera berbeda, bukan jaminan keamanan pangan, dan belum siap produksi (`production_ready: false`).
+
+## Project Structure
+
+```text
+src/             pipeline: manifest, split per buah, model, train, evaluate, cv_study, pembanding, predict, app lokal
 site/            demo statis GitHub Pages (index.html, app.js, tomato-core.js, worker.js, model_info.json, data/)
-models/release/  model Keras yang sama dengan bobot demo (dibuat oleh src.export_web)
+models/release/  model Keras yang sama dengan bobot demo
 notebooks/       tomato_vision_colab.ipynb
-scripts/         run_own_v2.sh + finish_own_v2.py (studi → rilis), sync_docs.py (README/laporan dari JSON), strip_examples.py
-tests/           tes Python (unittest), js_parity.mjs, js_predict.mjs, site_smoke.mjs, site_about_smoke.mjs
-configs/ docs/   konfigurasi; dataset card, panduan demo, penjelasan teknis
-submission/      laporan (.docx) dan paket dataset
-.github/         workflow deploy Pages (menjalankan tes paritas dulu)
+scripts/         audit_dataset, ingest_kamera, buat_pengumpulan, sync_docs, dan skrip pendukung
+tests/           tes Python (unittest) dan tes JavaScript (js_parity, site_smoke)
+configs/ docs/   konfigurasi; dataset card, provenance, integritas, panduan eksperimen, poster
+tugas/           identitas tim dan template laporan
+.github/         workflow CI + deploy GitHub Pages
 ```
 
-**Menjalankan tes** (dari root repo, venv aktif):
+**Tes** (dari root repo, venv aktif):
 
 ```bash
-python -m unittest discover -s tests -v                # unit, ekspor web, predict.py, predict vs web
-node tests/js_parity.mjs                               # paritas JavaScript vs Keras
-python3 -m http.server 8765 -d site &                  # untuk tes browser
-chrome --headless=new --remote-debugging-port=9235 about:blank &   # sesuaikan nama/jalur Chrome
-node tests/site_smoke.mjs && node tests/site_about_smoke.mjs
-python -m scripts.sync_docs --check                    # README sesuai site/model_info.json
+python -m unittest discover -s tests -v   # semua tes Python
+node tests/js_parity.mjs                  # paritas JavaScript vs Keras
+python -m scripts.sync_docs --check       # README sesuai site/model_info.json
 ```
 
-Mengekspor ulang demo setelah model baru: `python -m src.export_web`, lalu `node tests/js_parity.mjs --write-info`, lalu `python -m scripts.sync_docs`. Untuk mengaktifkan GitHub Pages: push ke `main`, lalu **Settings → Pages → Source: GitHub Actions**.
+**CI** ([pages.yml](.github/workflows/pages.yml)): setiap push yang menyentuh `site/` atau README menjalankan tes paritas JavaScript dan pemeriksaan README, lalu men-deploy demo ke GitHub Pages. Pages harus diaktifkan sekali: **Settings > Pages > Source: GitHub Actions**.
 
-**Aplikasi lokal** (pelabelan, training, evaluasi; bind hanya ke localhost): `python -m src.check --deep && python -m src.app`. Panduannya ada di [docs/DEMO.md](docs/DEMO.md), kriteria label di [docs/DATASET.md](docs/DATASET.md), dan penjelasan teknis di [docs/LAPORAN_PROYEK.md](docs/LAPORAN_PROYEK.md).
+## Tim
 
-**Lisensi dan data:** repo ini belum memiliki berkas lisensi, jadi hak penggunaan belum diberikan secara eksplisit. Foto tomat adalah milik pemilik repo dan tidak dipublikasikan penuh; foto contoh di demo diterbitkan tanpa metadata. Model dilatih dari bobot acak, tanpa dataset publik atau bobot pretrained.
+| Nama | NIM |
+|---|---|
+| Vassel Goleyu (ketua) | 00000138850 |
+| Leonarto | 00000126969 |
+| Javier | 00000124728 |
+| Gary | 00000081808 |
+| Revelyne Nadya | 00000134182 |
 
-## Berkas pengumpulan IS794
+## Acknowledgments
 
-[Laporan Word](submission/IS794_Laporan_TomatoVision.docx),
-[PPT final](submission/presentasi/IS794_Presentasi_Final.pptx),
-[PPT Week 7](submission/presentasi/IS794_Presentasi_Week7.pptx), dan
-[notebook proyek lengkap](notebooks/IS794_TomatoVision_Project.ipynb) tersedia.
-Laporan (format template IS794) memakai hasil validation own_v4_ref22 yang sudah diaudit,
-bukan hasil historis own_v1; test terkunci belum dievaluasi. Notebook mencakup EDA, CNN, training opsional, evaluasi ulang, dan inferensi.
+- **Big Data Lab, Program Studi Sistem Informasi, Universitas Multimedia Nusantara (UMN).**
+- Dosen pengampu IS794 Deep Learning, Kelas D.
+- AI tools: Claude Code (Anthropic) membantu audit proyek serta menulis kode pipeline, evaluasi, pengujian, dan dokumentasi.
 
-Lihat [audit ketentuan](submission/audit/KESESUAIAN_IS794.md) dan
-[pembeda penelitian](submission/audit/PEMBEDA_DAN_PRESENTASI.md).
-Jumlah file dataset tidak otomatis membuktikan minimal 100 data primer.
-Format laporan dibuat DOCX sesuai permintaan; PDF tetap diminta dalam ketentuan
-pengumpulan resmi. Identitas dan kontribusi digabungkan dari dokumen tim.
+## Contact
 
-```bash
-python -m pip install -r requirements-submission.txt
-python -m src.selective_evaluation --run outputs/experiments/own_v3_augmented/regularized --output outputs/selective_review_baru.json
-python -m scripts.build_report
-python -m scripts.validate_submission
-```
+Untuk pertanyaan atau masalah, buka [issue di GitHub](https://github.com/sellebeww/tomato-vision/issues).
+
+## License
+
+Repo ini belum memiliki berkas lisensi, jadi hak penggunaan belum diberikan secara eksplisit. Foto tomat adalah milik tim dan tidak dipublikasikan penuh. Model dilatih dari bobot acak, tanpa dataset publik atau bobot pretrained.

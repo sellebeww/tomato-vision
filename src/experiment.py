@@ -7,6 +7,7 @@ import sys
 from src.config import ExperimentConfig, OUTPUTS_DIR, ROOT_DIR, resolve_path
 from src.manifest import relative, load_bundle
 from src.artifacts import atomic_json
+from src.evaluate import is_camera_data
 
 
 def main():
@@ -17,6 +18,8 @@ def main():
     parser.add_argument('--samples-per-class',type=int,default=300)
     args=parser.parse_args()
     _,dataset=load_bundle(args.dataset)
+    if is_camera_data(dataset):
+        raise SystemExit('Camera research data: use src.cv_study (docs/EKSPERIMEN.md); this search scores the test')
     root=resolve_path(args.output)
     root.mkdir(parents=True,exist_ok=False)
     base=ExperimentConfig(epochs=args.epochs,train_samples_per_class=args.samples_per_class)

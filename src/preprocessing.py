@@ -1,20 +1,36 @@
 """Identical EXIF-aware RGB/letterbox loading for training and inference."""
+import io
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageCms, ImageOps
 from src.config import IMAGE_SIZE, BATCH_SIZE, RANDOM_SEED, resolve_path
 
 Image.MAX_IMAGE_PIXELS = 25_000_000
+
+def upright_srgb(image):
+    """Apply EXIF orientation and convert an embedded colour profile (iPhone: Display P3) to sRGB."""
+    image = ImageOps.exif_transpose(image)
+    profile = image.info.get("icc_profile")
+    if not profile:
+        return image.convert("RGB")
+    if image.mode not in ("RGB", "L", "CMYK", "LAB"):
+        image = image.convert("RGB")
+    try:
+        return ImageCms.profileToProfile(image, ImageCms.ImageCmsProfile(io.BytesIO(profile)),
+                                         ImageCms.createProfile("sRGB"), outputMode="RGB")
+    except (ImageCms.PyCMSError, OSError) as error:
+        raise ValueError(f"Profil warna gambar tidak dapat dipakai: {error}") from None
 
 def load_image(value, size=IMAGE_SIZE[0]):
     """Return float32 HWC [0,1]. Accept path or binary file-like object."""
     source = resolve_path(value) if isinstance(value, (str, Path)) else value
     with Image.open(source) as image:
-        if getattr(image, "n_frames", 1) != 1:
+        # MPO is a still iPhone/camera JPEG carrying extra images (HDR gain map); the first is the photo.
+        if getattr(image, "n_frames", 1) != 1 and image.format != "MPO":
             raise ValueError("Animated/multi-frame images are not supported")
         if image.width * image.height > Image.MAX_IMAGE_PIXELS:
             raise ValueError("Image exceeds 25 megapixels")
-        image = ImageOps.exif_transpose(image).convert("RGB")
+        image = upright_srgb(image)
         image = ImageOps.pad(image, (size, size), method=Image.Resampling.BILINEAR,
                              color=(127, 127, 127), centering=(0.5, 0.5))
         return np.asarray(image, dtype=np.float32) / 255.0

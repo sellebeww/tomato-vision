@@ -1,7 +1,9 @@
 import csv
 import hashlib
+import json
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 from scripts.validate_dataset import ROOT, check
@@ -47,10 +49,16 @@ class DatasetPackageTests(unittest.TestCase):
         bad = [("images/TOM001_segar.png", "segar", "own", "train", "own:a", True)] + GOOD[1:]
         self.assertTrue(any("pola" in p for p in self.problems(bad)))
 
-    def test_shipped_package_sources_are_own(self):
-        problems, rows = check(ROOT / "submission/dataset")
-        self.assertEqual(problems, [])
+    def test_shipped_package_table_is_consistent(self):
+        # Berlaku tanpa gambar: hanya berkas yang boleh dilaporkan hilang.
+        problems, rows = check(ROOT / "data/arsip_dataset")
+        self.assertEqual([p for p in problems if not p.startswith("berkas hilang:")], [])
         self.assertEqual({r["source"] for r in rows}, {"own"})
+        report = json.loads((ROOT / "data/arsip_dataset/report.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(rows), report["total_images"])
+        self.assertEqual(dict(Counter(r["status_provenance"] for r in rows)), report["by_status_provenance"])
+        if not (ROOT / "data/arsip_dataset/images").is_dir():
+            self.assertFalse(report["all_file_hashes_verified"])
 
     def test_group_split_across_sets_is_reported(self):
         bad = [GOOD[0], ("images/own_002_busuk.png", "busuk", "own", "val", "own:a", True)]
@@ -73,11 +81,9 @@ class DatasetPackageTests(unittest.TestCase):
             (root / "images/own").mkdir()
             self.assertTrue(any("subfolder" in p for p in check(root)[0]))
 
-    @unittest.skipUnless((ROOT / "submission/dataset/images").is_dir(), "gambar dataset tidak ada di checkout ini")
+    @unittest.skipUnless((ROOT / "data/arsip_dataset/images").is_dir(), "gambar dataset tidak ada di checkout ini")
     def test_shipped_package_is_consistent(self):
-        problems, rows = check(ROOT / "submission/dataset")
-        self.assertEqual(problems, [])
-        self.assertEqual(len(rows), 229)
+        self.assertEqual(check(ROOT / "data/arsip_dataset")[0], [])
 
 
 if __name__ == "__main__":

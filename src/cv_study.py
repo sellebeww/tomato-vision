@@ -1,12 +1,17 @@
-"""own_v2 study: session-grouped 5-fold CV x 5 seeds, ablation, final refit, locked test evaluated once.
+"""Group-disjoint study: k-fold CV x seeds, frozen selection, final refit, locked test evaluated once.
 
-Steps (each refuses to overwrite earlier artifacts):
-  python -m src.cv_study protocol                       # freeze sessions, locked test, folds, configs
-  python -m src.cv_study sweep --configs ref lr0003 ... # 25 runs per config (resumable, parallel workers)
-  python -m src.cv_study summarize                      # mean+-std, Wilson + session-bootstrap CI, ablation table
-  python -m src.cv_study select --configs ... --also-report regularized   # pre-declared rule, no test access
-  python -m src.cv_study final                          # refit selected (+ declared comparison) on all dev data, 5 seeds
-  python -m src.cv_study test                           # score the locked test ONCE
+Steps (each refuses to overwrite earlier artifacts). Put --root DIR before the step for a new study:
+  python -m src.cv_study --root outputs/experiments/k2 protocol --bundle data/dataset_k2/<id>/bundle
+  python -m src.cv_study --root ... sweep      # every protocol config x fold x seed (resumable, parallel workers)
+  python -m src.cv_study --root ... summarize  # mean+-std, Wilson + group-bootstrap CI, reference baselines
+  python -m src.cv_study --root ... select     # pre-declared rule, no test access
+  python -m src.cv_study --root ... final      # refit selected (+ declared comparison) on all dev data
+  python -m src.cv_study --root ... test       # score the locked test ONCE
+
+With --bundle the grouping unit is one fruit, the locked test is the bundle's test split and the data must pass the
+camera-provenance gate (scripts.ingest_kamera.verify_research). --latihan skips that gate for rehearsals; such a
+study is marked research_data=false and cannot produce submission files. Without --bundle the historical own_v2
+session protocol is built (needs its original local artifacts). Guide: docs/EKSPERIMEN.md.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +22,7 @@ import json
 import subprocess
 import sys
 import time
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from src.artifacts import atomic_json
@@ -48,8 +54,43 @@ SELECTION_RULE = ("Highest mean OOF macro-F1 over seeds; if the runner-up is wit
                   "prefer lower mean OOF log loss, then fewer parameters. Locked test is never read.")
 
 
+# Study on camera data (one fruit = one group). Declared before any new photo existed.
+K2_BASE = ExperimentConfig(epochs=40, patience=10, train_samples_per_class=120, threads=3)
+K2_CONFIGS = {
+    "baseline": replace(K2_BASE, architecture="baseline", augment=False),
+    "baseline_augmented": replace(K2_BASE, architecture="baseline", augment=True, bn_momentum=0.9),
+    "regularized": K2_BASE,
+}
+K2_SEEDS = [42, 43, 44]
+K2_FOLDS = 5
+LEDGER = "uji_terkunci.jsonl"   # next to the camera archive: which test photos have ever been scored
+ATTESTED = "personal_ai_processed_owner_attested"
+
+
+def verify_attested(frame, register=None):
+    """Foto lama hanya boleh dipakai bila setiap hash tercatat sebagai foto pribadi yang diolah AI."""
+    from src.provenance import RECORDS, read
+    path = resolve_path(register or RECORDS)
+    known = {r["sha256"]: r["status_provenance"] for r in read(path)}
+    wrong = sum(known.get(h) != ATTESTED for h in frame.sha256)
+    if wrong:
+        raise ValueError(f"{wrong} foto tidak berstatus {ATTESTED} di {path} (sintetis atau tidak dikenal ditolak)")
+
+
+def read_protocol(root):
+    path = root / "protocol.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def design(root):
+    """(seeds, fold count) frozen in this study's protocol."""
+    protocol = read_protocol(root)
+    return protocol.get("seeds", SEEDS), len(protocol.get("folds", range(FOLDS)))
+
+
 def configs(root=OUT):
-    found = dict(STAGE1)
+    frozen = read_protocol(root).get("stage1_configs")
+    found = {n: ExperimentConfig(**c) for n, c in frozen.items()} if frozen else dict(STAGE1)
     extra = root / "stage2_configs.json"
     if extra.exists():
         for name, item in json.loads(extra.read_text())["configs"].items():
@@ -114,6 +155,76 @@ def build_protocol(root=OUT):
     return protocol
 
 
+def build_bundle_protocol(bundle, root, archive=None, rehearsal=False, configs=None, seeds=None, folds=K2_FOLDS,
+                          attested=False, register=None):
+    """Freeze a study on one prepared bundle: its test split stays locked, the rest is split into fruit-disjoint folds."""
+    from sklearn.model_selection import StratifiedGroupKFold
+    from src.manifest import load_bundle
+    from src.preprocessing import load_image
+    if (root / "protocol.json").exists():
+        raise FileExistsError(f"{root}/protocol.json exists; protocol is frozen")
+    bundle = resolve_path(bundle)
+    if rehearsal and attested:
+        raise ValueError("Pilih salah satu: latihan atau foto lama")
+    if rehearsal or attested:
+        frame, meta = load_bundle(bundle)
+        archive = None
+        if attested:
+            from src.provenance import RECORDS
+            register = resolve_path(register or RECORDS)
+            verify_attested(frame, register)
+    else:
+        from scripts.ingest_kamera import ARCHIVE, verify_research
+        archive = resolve_path(archive or ARCHIVE)
+        frame, meta = verify_research(bundle, archive)
+        if not meta.get("final"):
+            raise ValueError("Studi penelitian memerlukan dataset final: python -m scripts.ingest_kamera bangun --final")
+    configs, seeds = configs or K2_CONFIGS, list(seeds or K2_SEEDS)
+    frame = frame.reset_index(drop=True)
+    frame["file"] = frame.filepath.map(lambda p: p.rsplit("/", 1)[-1].rsplit(".", 1)[0])
+    frame["session_id"] = frame.group_id          # grouping unit of this study
+    frame["role"] = np.where(frame.split == "test", "test", "dev")
+    frame["fold"] = -1
+    dev = np.flatnonzero(frame.role == "dev")
+    splitter = StratifiedGroupKFold(folds)  # shuffle=True di sklearn 1.5.0 merusak stratifikasi
+    for k, (_, held) in enumerate(splitter.split(dev, frame.label_idx.iloc[dev], frame.group_id.iloc[dev])):
+        frame.loc[dev[held], "fold"] = k
+    for k in range(folds):
+        if set(frame[frame.fold == k].label) != set(CLASS_NAMES):
+            raise ValueError(f"Fold {k} lacks a class; collect more fruits per class")
+    if (frame.groupby("session_id").role.nunique() > 1).any() or (frame.groupby("session_id").fold.nunique() > 1).any():
+        raise ValueError("A fruit spans roles or folds")
+    root.mkdir(parents=True, exist_ok=True)
+    size = {c.image_size for c in configs.values()}
+    if len(size) != 1:
+        raise ValueError("All configs of one study must share image_size")
+    tensors = np.stack([np.rint(load_image(p, min(size)) * 255).astype(np.uint8) for p in frame.filepath])
+    np.savez_compressed(root / "tensors.npz", x=tensors, y=frame.label_idx.to_numpy(np.int32))
+    frame[["filepath", "file", "sha256", "label", "label_idx", "session_id", "role", "fold"]].to_csv(
+        root / "frame.csv", index=False)
+    counts = lambda part: part.label.value_counts().reindex(CLASS_NAMES).fillna(0).astype(int).to_dict()
+    test = frame[frame.role == "test"]
+    protocol = {
+        "created": dt.datetime.now().isoformat(timespec="seconds"), "study": "k2",
+        "research_data": not (rehearsal or attested), "bundle": str(bundle), "archive": str(archive) if archive else None,
+        "dataset_fingerprint": meta["fingerprint"],
+        "grouping": "one physical fruit (plus dHash near-duplicate components); a fruit never spans test, folds or training",
+        "locked_test_sessions": sorted(test.session_id.unique()), "locked_test_sha256": sorted(test.sha256),
+        "locked_test_counts": counts(test),
+        "folds": {str(k): sorted(frame[frame.fold == k].session_id.unique()) for k in range(folds)},
+        "fold_counts": {str(k): counts(frame[frame.fold == k]) for k in range(folds)},
+        "seeds": seeds, "spike_val_loss": SPIKE_LOSS,
+        "stage1_configs": {n: c.to_dict() for n, c in configs.items()},
+        "selection_rule": SELECTION_RULE,
+        "known_bias": "Each fold's validation fruits also drive early stopping, so CV scores are optimistic; "
+                      "the locked test is the unbiased check, and it is small",
+    }
+    if attested:
+        protocol.update(data_status=ATTESTED, register=str(register))
+    atomic_json(root / "protocol.json", protocol)
+    return protocol
+
+
 def load_data(root=OUT):
     data = np.load(root / "tensors.npz")
     return pd.read_csv(root / "frame.csv"), data["x"], data["y"]
@@ -168,7 +279,8 @@ def run_one(name, fold, seed, root=OUT):
 
 def sweep(names, workers=2, root=OUT):
     names = [n for n in names if n not in DERIVED]
-    jobs = [(n, f, s) for n in names for s in SEEDS for f in range(FOLDS)
+    seeds, folds = design(root)
+    jobs = [(n, f, s) for n in names for s in seeds for f in range(folds)
             if not (root / "runs" / n / f"f{f}_s{s}.json").exists()]
     print(f"{len(jobs)} runs pending", flush=True)
     logs = root / "logs"
@@ -177,7 +289,8 @@ def sweep(names, workers=2, root=OUT):
     def launch(job):
         name, fold, seed = job
         with open(logs / f"{name}_f{fold}_s{seed}.log", "w") as log:
-            code = subprocess.run([sys.executable, "-u", "-m", "src.cv_study", "worker", name, str(fold), str(seed)],
+            code = subprocess.run([sys.executable, "-u", "-m", "src.cv_study", "--root", str(root),
+                                   "worker", name, str(fold), str(seed)],
                                   cwd=ROOT_DIR, stdout=log, stderr=subprocess.STDOUT).returncode
         print(f"{'done' if code == 0 else 'FAILED'} {name} fold {fold} seed {seed}", flush=True)
         return code
@@ -214,10 +327,11 @@ def summarize_config(name, root=OUT):
     from src.evaluate import metrics
     files = sorted((root / "runs" / DERIVED.get(name, name)).glob("f*_s*.json"))
     runs = [json.loads(p.read_text()) for p in files]
-    if len(runs) != FOLDS * len(SEEDS):
+    seeds, folds = design(root)
+    if len(runs) != folds * len(seeds):
         return {"name": name, "complete": False, "runs": len(runs)}
     per_seed, pooled_labels, pooled_probs, sessions_all = [], [], [], None
-    for seed in SEEDS:
+    for seed in seeds:
         parts = sorted((r for r in runs if r["seed"] == seed), key=lambda r: r["fold"])
         labels = np.concatenate([r["labels"] for r in parts])
         probs = np.concatenate([r["probs"] for r in parts])
@@ -259,11 +373,23 @@ def summarize_config(name, root=OUT):
     }
 
 
+def cv_references(root):
+    """Majority, colour and background-only baselines on the same development folds."""
+    from src.baselines import reference_scores
+    frame, x, y = load_data(root)
+    dev = (frame.role == "dev").to_numpy()
+    splits = [(dev & (frame.fold != k).to_numpy(), (frame.fold == k).to_numpy()) for k in range(design(root)[1])]
+    return reference_scores(x, y, splits)
+
+
 def summarize(root=OUT):
     rows = [summarize_config(n, root) for n in configs(root)]
     done = [r for r in rows if r["complete"]]
-    atomic_json(root / "cv_summary.json", {"generated": dt.datetime.now().isoformat(timespec="seconds"),
-                                            "configs": rows, "selection_rule": SELECTION_RULE})
+    summary = {"generated": dt.datetime.now().isoformat(timespec="seconds"),
+               "configs": rows, "selection_rule": SELECTION_RULE}
+    if read_protocol(root).get("study") == "k2":
+        summary["references"] = cv_references(root)
+    atomic_json(root / "cv_summary.json", summary)
     fmt = lambda s, d=3: f"{s['mean']:.{d}f} ± {s['std']:.{d}f}"
     lines = ["| Konfigurasi | Param | Val acc (mean ± std) | Wilson 95% | Bootstrap sesi 95% | Macro-F1 | Val loss | ECE | Run dgn spike >3 | Max val loss (median) |",
              "|---|---|---|---|---|---|---|---|---|---|"]
@@ -296,6 +422,21 @@ def select(names, also_report=(), root=OUT):
     return selection
 
 
+def group_metrics(frame, labels, probs):
+    """Photos of one fruit are not independent: average the angles of each fruit-condition, then score."""
+    from src.evaluate import metrics
+    keys = [f"{g}|{l}" for g, l in zip(frame.session_id, frame.label)]
+    index = {k: np.flatnonzero(np.array(keys) == k) for k in sorted(set(keys))}
+    truth = np.array([labels[i[0]] for i in index.values()])
+    mean = np.stack([probs[i].mean(0) for i in index.values()])
+    full = metrics(truth, mean)
+    correct = int((mean.argmax(1) == truth).sum())
+    return {"n": len(truth), "correct": correct, "accuracy": full["accuracy"], "macro_f1": full["macro_f1"],
+            "accuracy_wilson95": wilson(correct, len(truth)), "confusion_matrix": full["confusion_matrix"],
+            "rows": [{"group_condition": k, "label": CLASS_NAMES[t], "prediction": CLASS_NAMES[int(p.argmax())],
+                      "confidence": float(p.max())} for k, t, p in zip(index, truth, mean)]}
+
+
 # ------------------------------------------------------------------ final refit + locked test
 def final_dir(name, selection, root=OUT):
     return root / "final" if name == selection["selected"] else root / "final_extra" / name
@@ -308,7 +449,8 @@ def final_plan(name, root=OUT):
     padded = [r["history"]["learning_rate"] + [r["history"]["learning_rate"][-1]] * (width - len(r["history"]["learning_rate"]))
               for r in runs]
     return {"config": name, "epochs": epochs, "lr_trajectory": np.median(np.array(padded), axis=0)[:epochs].tolist(),
-            "seeds": SEEDS, "basis": "median best epoch and median per-epoch learning rate of the 25 CV runs; no validation data"}
+            "seeds": design(root)[0],
+            "basis": f"median best epoch and median per-epoch learning rate of the {len(runs)} CV runs; no validation data"}
 
 
 def final(root=OUT, workers=2):
@@ -316,14 +458,15 @@ def final(root=OUT, workers=2):
     names = [selection["selected"]] + selection.get("also_report", [])
     plans = {n: final_plan(n, root) for n in names}
     atomic_json(root / "final_plan.json", plans)
-    jobs = [(n, s) for n in names for s in SEEDS if not (final_dir(n, selection, root) / f"seed{s}" / "model.keras").exists()]
+    jobs = [(n, s) for n in names for s in design(root)[0] if not (final_dir(n, selection, root) / f"seed{s}" / "model.keras").exists()]
     logs = root / "logs"
     logs.mkdir(parents=True, exist_ok=True)
 
     def launch(job):
         name, seed = job
         with open(logs / f"final_{name}_s{seed}.log", "w") as log:
-            code = subprocess.run([sys.executable, "-u", "-m", "src.cv_study", "final-worker", name, str(seed)],
+            code = subprocess.run([sys.executable, "-u", "-m", "src.cv_study", "--root", str(root),
+                                   "final-worker", name, str(seed)],
                                   cwd=ROOT_DIR, stdout=log, stderr=subprocess.STDOUT).returncode
         print(f"{'done' if code == 0 else 'FAILED'} final {name} seed {seed}", flush=True)
         return code
@@ -363,26 +506,30 @@ def final_worker(name, seed, root=OUT):
                             "note": "Raw softmax; review threshold calibrated on CV out-of-fold predictions"},
             "temperature_note": "Raw softmax retained",
             "dataset_fingerprint": hashlib.sha256((root / "frame.csv").read_bytes()).hexdigest(),
-            "mode": "own", "study": "own_v2", "config_name": name, "role": "selected" if name == selection["selected"] else "comparison",
+            "mode": "own", "study": read_protocol(root).get("study", "own_v2"), "config_name": name,
+            "research_data": read_protocol(root).get("research_data"),
+            "bundle_fingerprint": read_protocol(root).get("dataset_fingerprint"), "role": "selected" if name == selection["selected"] else "comparison",
             "selection": selection, "best_epoch": plan["epochs"], "epochs_run": len(history["loss"]),
             "elapsed_seconds": time.monotonic() - started, "train_unique": int(dev.sum()),
             "model_parameters": int(model.count_params()), "train_clean": train_metrics,
             "cv": {k: chosen[k] for k in ("accuracy", "macro_f1", "loss", "ece", "accuracy_wilson95_mean_seed",
                                           "accuracy_session_bootstrap95", "oof_images_per_seed")},
             "validation": {"accuracy": chosen["accuracy"]["mean"], "macro_f1": chosen["macro_f1"]["mean"],
-                           "loss": chosen["loss"]["mean"], "note": "mean over 5 seeds of 5-fold session-grouped CV"},
+                           "loss": chosen["loss"]["mean"],
+                           "note": f"mean over {len(design(root)[0])} seeds of {design(root)[1]}-fold group-disjoint CV"},
             "review_threshold": chosen["review_threshold"],
             "runtime": {"python": platform.python_version(), "tensorflow": tf.__version__, "keras": keras.__version__},
             "weights": "random initialization; no pretrained weights", "production_ready": False}
     atomic_json(run / "run.json", meta)
-    atomic_json(run / "history.json", history)
+    # Without validation the val_* series are NaN placeholders, which strict JSON cannot hold.
+    atomic_json(run / "history.json", {k: v for k, v in history.items() if not k.startswith("val_")})
     plot_learning_curve(history, run / "learning_curve.png")
 
 
 def test_once(root=OUT):
     """Scores the locked test exactly once for every declared final model and seed. Refuses to run again."""
     import tensorflow as tf
-    from src.evaluate import metrics, predict_batches
+    from src.evaluate import group_bootstrap, metrics, predict_batches
     target = root / "test_evaluation.json"
     if target.exists():
         raise FileExistsError("Locked test has already been evaluated; it must not be re-run")
@@ -392,17 +539,33 @@ def test_once(root=OUT):
     test = (frame.role == "test").to_numpy()
     if sorted(frame.sha256[test]) != protocol["locked_test_sha256"]:
         raise ValueError("Locked test changed since the protocol was frozen")
+    ledger = None
+    if protocol.get("research_data"):
+        from scripts.ingest_kamera import verify_research
+        verify_research(protocol["bundle"], protocol["archive"])
+        ledger = resolve_path(protocol["archive"]).parent / LEDGER
+    elif protocol.get("data_status") == ATTESTED:
+        verify_attested(frame, protocol["register"])
+        ledger = resolve_path(protocol["register"]).parent.parent / LEDGER
+    if ledger:
+        seen = {h for line in (ledger.read_text().splitlines() if ledger.exists() else [])
+                for h in json.loads(line)["test_sha256"]}
+        if seen & set(protocol["locked_test_sha256"]):
+            raise ValueError(f"Foto test ini sudah pernah dinilai (lihat {ledger}); test hanya boleh dinilai sekali")
     xt, yt, n = x[test].astype("float32") / 255, y[test], int(test.sum())
     from PIL import Image, ImageFilter
     scenarios = {"darker": np.clip(xt * .8, 0, 1), "brighter": np.clip(xt * 1.2, 0, 1),
                  "blur": np.stack([np.asarray(Image.fromarray((im * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(1)),
                                               dtype=np.float32) / 255 for im in xt])}   # same perturbations as own_v1
     models, rows = {}, []
+    seeds = design(root)[0]
     for name in [selection["selected"]] + selection.get("also_report", []):
         per_seed = []
-        for seed in SEEDS:
+        mean_probs = np.zeros((n, len(CLASS_NAMES)))
+        for seed in seeds:
             model = tf.keras.models.load_model(final_dir(name, selection, root) / f"seed{seed}" / "model.keras", compile=False)
             probs = predict_batches(model, xt)
+            mean_probs += probs / len(seeds)
             m = metrics(yt, probs)
             robust = {k: metrics(yt, predict_batches(model, v)) for k, v in scenarios.items()}
             per_seed.append({"seed": seed, **{k: m[k] for k in ("accuracy", "macro_f1", "loss", "expected_calibration_error",
@@ -423,52 +586,77 @@ def test_once(root=OUT):
                         "robustness": {k: {m: {"mean": float(np.mean([s["robustness"][k][m] for s in per_seed])),
                                                "std": float(np.std([s["robustness"][k][m] for s in per_seed], ddof=1))}
                                            for m in ("accuracy", "macro_f1", "loss")} for k in scenarios},
-                        "per_seed": per_seed}
+                        "per_seed": per_seed,
+                        "per_group": group_metrics(frame[test], yt, mean_probs),
+                        "group_bootstrap": group_bootstrap(
+                            frame[test].assign(group_id=frame.session_id[test]).reset_index(drop=True), mean_probs)}
     pd.DataFrame(rows).to_csv(root / "test_predictions.csv", index=False)
+    references = None
+    if protocol.get("study") == "k2":
+        from src.baselines import reference_scores
+        references = reference_scores(x, y, [((frame.role == "dev").to_numpy(), test)])
     result = {"evaluated": dt.datetime.now().isoformat(timespec="seconds"), "selected": selection["selected"],
+              "research_data": protocol.get("research_data"), "references": references,
               "selection_frozen": selection["frozen"], "n_images": n, "sessions": protocol["locked_test_sessions"],
               "models": models,
               "note": "Evaluated once after selection.json was frozen; test images were never used for training, "
                       "early stopping, threshold calibration or model selection. Comparison models were declared "
                       "in selection.json before this evaluation."}
     atomic_json(target, result)
+    if ledger:
+        with ledger.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"waktu": result["evaluated"], "studi": str(root),
+                                     "test_sha256": protocol["locked_test_sha256"]}) + "\n")
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", type=Path, default=OUT, help="study directory (default: historical own_v2)")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("protocol")
-    p = sub.add_parser("sweep"); p.add_argument("--configs", nargs="+", required=True); p.add_argument("--workers", type=int, default=2)
+    b = sub.add_parser("protocol"); b.add_argument("--bundle"); b.add_argument("--latihan", action="store_true")
+    b.add_argument("--foto-lama", action="store_true", help="foto pribadi yang diolah AI (docs/PROVENANCE.md)")
+    p = sub.add_parser("sweep"); p.add_argument("--configs", nargs="+"); p.add_argument("--workers", type=int, default=2)
     w = sub.add_parser("worker"); w.add_argument("name"); w.add_argument("fold", type=int); w.add_argument("seed", type=int)
     sub.add_parser("summarize")
-    s = sub.add_parser("select"); s.add_argument("--configs", nargs="+", required=True)
+    s = sub.add_parser("select"); s.add_argument("--configs", nargs="+")
     s.add_argument("--also-report", nargs="*", default=[], help="Comparison models refit and tested alongside the winner")
     f = sub.add_parser("final"); f.add_argument("--workers", type=int, default=2)
     fw = sub.add_parser("final-worker"); fw.add_argument("name"); fw.add_argument("seed", type=int)
     sub.add_parser("test")
     a = parser.parse_args()
-    if a.command == "protocol":
-        print(json.dumps(build_protocol(), indent=2))
-    elif a.command == "sweep":
-        unknown = set(a.configs) - set(configs())
-        if unknown:
-            raise SystemExit(f"Unknown configs: {sorted(unknown)}")
-        sweep(a.configs, a.workers)
-    elif a.command == "worker":
-        r = run_one(a.name, a.fold, a.seed)
-        print(json.dumps({k: r[k] for k in ("config", "fold", "seed", "best_epoch", "epochs_run", "elapsed_seconds")}))
-    elif a.command == "summarize":
-        summarize()
-    elif a.command == "select":
-        print(json.dumps(select(a.configs, a.also_report), indent=2))
-    elif a.command == "final":
-        print(json.dumps(final(workers=a.workers), indent=2))
-    elif a.command == "final-worker":
-        final_worker(a.name, a.seed)
-    elif a.command == "test":
-        result = test_once()
-        print(json.dumps({n: {k: v for k, v in m.items() if k != "per_seed"} for n, m in result["models"].items()}, indent=2))
+    root = resolve_path(a.root)
+    try:
+        if a.command == "protocol":
+            if a.bundle:
+                result = build_bundle_protocol(a.bundle, root, rehearsal=a.latihan, attested=a.foto_lama)
+                result = {k: v for k, v in result.items() if k != "locked_test_sha256"}
+            else:
+                result = build_protocol(root)
+            print(json.dumps(result, indent=2))
+        elif a.command == "sweep":
+            names = a.configs or list(configs(root))
+            unknown = set(names) - set(configs(root))
+            if unknown:
+                raise ValueError(f"Unknown configs: {sorted(unknown)}")
+            sweep(names, a.workers, root)
+        elif a.command == "worker":
+            r = run_one(a.name, a.fold, a.seed, root)
+            print(json.dumps({k: r[k] for k in ("config", "fold", "seed", "best_epoch", "epochs_run", "elapsed_seconds")}))
+        elif a.command == "summarize":
+            summarize(root)
+        elif a.command == "select":
+            print(json.dumps(select(a.configs or list(configs(root)), a.also_report, root), indent=2))
+        elif a.command == "final":
+            print(json.dumps(final(root, workers=a.workers), indent=2))
+        elif a.command == "final-worker":
+            final_worker(a.name, a.seed, root)
+        elif a.command == "test":
+            result = test_once(root)
+            print(json.dumps({n: {k: v for k, v in m.items() if k not in ("per_seed", "per_group")}
+                              for n, m in result["models"].items()}, indent=2))
+    except (ValueError, FileExistsError, FileNotFoundError) as error:
+        raise SystemExit(str(error))
 
 
 if __name__ == "__main__":

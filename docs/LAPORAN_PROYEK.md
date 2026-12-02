@@ -1,5 +1,8 @@
 # Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol
 
+> **Dokumen historis** (eksperimen 82 foto lama, tidak terverifikasi). Angkanya bukan hasil akhir; alur
+> penelitian yang berlaku ada di [studi dan pengumpulan](EKSPERIMEN.md).
+
 ## Ringkasan
 
 Proyek ini mengimplementasikan klasifikasi kondisi visual satu buah tomat menjadi
@@ -153,6 +156,6 @@ digantikan dengan label/ID tebakan atau jumlah augmentasi yang besar.
 
 ## Laporan pengumpulan terbaru
 
-Dokumen Word lengkap berada di [submission/IS794_Laporan_TomatoVision.docx](../submission/IS794_Laporan_TomatoVision.docx). Laporan tersebut menggantikan hasil historis own_v1 yang terpengaruh kebocoran sesi. Hasil own_v3 yang dipakai adalah validation accuracy 4/6 (66,7%) dan macro-F1 0,656. Notebook proyek ada di `notebooks/IS794_TomatoVision_Project.ipynb`.
+Hasil own_v3 yang dipakai adalah validation accuracy 4/6 (66,7%) dan macro-F1 0,656; angka ini historis, bukan hasil pengumpulan.
 
 Evaluasi prediksi selektif (`src/selective_evaluation.py`) membandingkan coverage dan proporsi kesalahan pada prediksi yang diterima. Pada enam validation, aturan review menerima empat gambar (3/4 benar), menahan satu kesalahan, tetapi satu kesalahan tetap lolos. Ini bukan peningkatan accuracy keseluruhan atau hasil test independen. Rancangan pembeda dan latihan presentasi ada di `submission/audit/PEMBEDA_DAN_PRESENTASI.md`.

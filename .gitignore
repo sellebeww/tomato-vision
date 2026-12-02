@@ -42,9 +42,28 @@ data/prepared/
 outputs/selected_run.json
 
 # Paket dataset lengkap (140 MB, di atas batas 100 MB GitHub; data pribadi). Pakai Git LFS/rilis bila memang ingin dibagikan.
-submission/dataset/*.zip
-submission/dataset/images/
+data/arsip_dataset/*.zip
+data/arsip_dataset/images/
 # Berkas sementara Word dan cadangan dari scripts/sync_docs.py
 ~$*
 *.docx.bak
 *.docx.tmp
+
+# Salinan foto terpilih (bisa dibangun ulang dari sumber)
+data/kurasi_rumah/**/*.jpg
+
+# Bukti asal (memuat tautan pribadi) dan foto asli kamera (memuat GPS)
+data/provenance/
+data/asli_kamera/
+data/dataset_k2/
+
+# Berkas sumber diterima dan salinan training (lihat docs/INTEGRITY.md)
+data/sumber/
+data/training/
+
+# Template resmi dosen (materi mata kuliah) dan hasil pengumpulan (memuat foto dan identitas)
+tugas/template/
+submission/
+outputs/pengumpulan*/
+outputs/cadangan/
+data/uji_terkunci.jsonl

@@ -1,0 +1,32 @@
+{
+  "total_images": 529,
+  "by_source": {
+    "own": 529
+  },
+  "by_label": {
+    "segar": 191,
+    "tidak_segar": 169,
+    "busuk": 169
+  },
+  "by_split_in_package": {
+    "train": 403,
+    "val": 75,
+    "test": 51
+  },
+  "unlabeled_images": 0,
+  "images_with_unknown_source": 0,
+  "all_file_hashes_verified": false,
+  "file_hashes_verified": 300,
+  "files_not_available": 229,
+  "notes": [
+    "paket historis, BUKAN dataset penelitian: 300 hash cocok dengan data/raw (30 November 2026); 229 berkas lama tidak tersedia sehingga tidak diverifikasi",
+    "status 229 foto lama: pernyataan pemilik 2026-10-14 (milik sendiri); berkas tidak tersedia di komputer ini dan tidak diaudit; tanpa EXIF",
+    "label own_061-own_207 berasal dari nama berkas paket lama, disetujui pemilik, belum diperiksa per foto",
+    "kolom split dan group_id disalin dari bundle data/prepared/d634459bcd9edb74 (python -m src.manifest)",
+    "own_208-own_507: Personal Photo, AI-Processed (Owner-Attested); tanpa berkas asli kamera; split per buah 70/15/15 (seed 20261125); lihat docs/PROVENANCE.md"
+  ],
+  "by_status_provenance": {
+    "owner_attested_personal": 229,
+    "personal_ai_processed_owner_attested": 300
+  }
+}
