@@ -1,8 +1,8 @@
 # Tomato Vision: paket dataset historis
 
 > **Bukan dataset penelitian dan bukan untuk dikumpulkan.** Tidak satu pun foto di sini terverifikasi sebagai
-> berkas kamera. Dataset penelitian dibuat dari foto asli lewat `docs/PEMOTRETAN.md`, dan paketnya dihasilkan oleh
-> `python -m scripts.buat_pengumpulan`.
+> berkas kamera. Dataset penelitian dibuat dari foto asli lewat `docs/PEMOTRETAN.md`, dan paket pengumpulan dihasilkan oleh
+> `python -m scripts.pengumpulan_perbandingan`.
 
 `labels.csv` mencatat 529 gambar (`source=own`): segar 191, tidak_segar 169, busuk 169.
 

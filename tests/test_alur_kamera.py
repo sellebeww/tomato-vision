@@ -1,15 +1,12 @@
-"""Alur penuh 45 buah / 180 foto: impor -> dataset final -> studi -> berkas pengumpulan.
+"""Alur penuh 45 buah / 180 foto: impor -> dataset final -> studi.
 
 Seluruh foto di sini derau SINTETIS dengan EXIF buatan, hanya di folder sementara. Tes ini membuktikan
 pipa dan gerbangnya bekerja; ia tidak menghasilkan angka penelitian apa pun.
 """
 import csv
-import importlib.util
-import json
 import shutil
 import tempfile
 import unittest
-import zipfile
 from datetime import date
 from pathlib import Path
 
@@ -22,10 +19,6 @@ from src.manifest import load_bundle, save_bundle
 from tests.test_ingest_kamera import photo
 
 TODAY = date(2026, 12, 20)
-DOCUMENT_TOOLS = all(importlib.util.find_spec(m) for m in ("docx", "pptx", "nbformat", "nbclient"))
-HEADINGS = ["Project of Week:", "Group Name and Class:", "Member (Name / NIM):", "Project Title", "Background",
-            "Literature Study", "Data Acquisition", "Methodology", "Results", "Evaluation", "Deployment",
-            "Analysis and Discussion", "References", "AI Tools used"]
 
 
 def make_folders(source):
@@ -39,22 +32,6 @@ def make_folders(source):
                   f"2026:12:03 {8 + number // 15:02d}:{number % 15:02d}:{angle * 10:02d}")
         folders.append(folder)
     return folders
-
-
-def make_template(path):
-    """Tiruan struktur template resmi: satu tabel satu kolom, tiap bagian punya sel berisi elipsis."""
-    import docx
-    document = docx.Document()
-    table = document.add_table(rows=0, cols=1)
-    for heading in HEADINGS:
-        cell = table.add_row().cells[0]
-        cell.text = heading
-        if heading.startswith("Member"):
-            cell.add_paragraph("", style="List Paragraph")
-            cell.add_paragraph("…")
-        else:
-            table.add_row().cells[0].text = "…"
-    document.save(path)
 
 
 class CameraFlowTest(unittest.TestCase):
@@ -166,9 +143,7 @@ class CameraFlowTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "scored once"):
             evaluate_run(run)
 
-    @unittest.skipUnless(DOCUMENT_TOOLS, "pasang requirements-submission.txt")
-    def test_study_then_submission_files(self):
-        from scripts.buat_pengumpulan import assemble, package
+    def test_study_runs_once_on_locked_test(self):
         from src import cv_study
         tiny = dict(image_size=32, epochs=2, patience=2, train_samples_per_class=8, threads=1)
         configs = {"baseline": ExperimentConfig(architecture="baseline", augment=False, **tiny),
@@ -196,58 +171,6 @@ class CameraFlowTest(unittest.TestCase):
         (second / "test_evaluation.json").unlink()
         with self.assertRaisesRegex(ValueError, "sudah pernah dinilai"):
             cv_study.test_once(second)
-
-        template, identity = self.root / "template.docx", self.root / "identitas.json"
-        make_template(template)
-        identity.write_text(json.dumps(dict(judul="Judul Uji", tahap="Uji", kelas="XX", grup="Grup Uji",
-                                            anggota=["Satu / 1", "Dua / 2", "Tiga / 3"], nomor_grup="Group 7",
-                                            ai_tools=["Alat uji"])))
-        output, sent = self.root / "pengumpulan", self.root / "submission_uji"
-        made = assemble(study, output, identity, template, self.notes)
-        self.assertIsNone(made["previous"])
-        files = made["files"]
-        if not made["pdf"]:
-            with self.assertRaisesRegex(ValueError, "Buat PDF"):
-                package(output, sent)
-            (output / files["pdf"]).write_bytes(b"%PDF-1.4 pengganti uji")
-        (output / files["slides_pdf"]).write_bytes(b"%PDF-1.4 pengganti uji")
-        final, target = package(output, sent)
-        self.assertEqual(final.name, "IS794-Deep Learning-XX-Group 7-Presentation Final.zip")
-        wanted = {files[k] for k in ("slides", "slides_pdf", "notebook", "pdf", "dataset")}
-        self.assertEqual({p.name for p in target.iterdir()}, wanted | {final.name})
-        with zipfile.ZipFile(final) as archive:
-            self.assertEqual(set(archive.namelist()), wanted)
-        self.assertNotIn(str(self.root), (output / files["notebook"]).read_text())
-        with zipfile.ZipFile(output / files["dataset"]) as archive:
-            labels = pd.read_csv(archive.open("dataset/labels.csv"))
-        self.assertEqual((len(labels), labels.fruit_id.nunique()), (135, 45))
-
-        import docx
-        report = docx.Document(output / files["docx"])
-        text = "\n".join(c.text for r in report.tables[0].rows for c in r.cells)
-        self.assertNotIn("…\n", text)
-        self.assertIn("Tiga / 3", text)
-        self.assertEqual(report.core_properties.author, "Grup Uji")
-        self.assertNotIn("LATIHAN", text)
-
-        again = assemble(study, output, identity, template, self.notes)
-        self.assertTrue((again["previous"] / files["notebook"]).is_file())  # keluaran lama dicadangkan utuh
-        with zipfile.ZipFile(output / files["dataset"], "a") as archive:
-            archive.writestr("dataset/images/segar/asing.jpg", b"diubah")
-        (output / files["pdf"]).write_bytes(b"%PDF-1.4 pengganti uji")
-        with self.assertRaisesRegex(ValueError, "tidak cocok"):
-            package(output, sent)
-
-    @unittest.skipUnless(DOCUMENT_TOOLS, "pasang requirements-submission.txt")
-    def test_rehearsal_study_cannot_become_a_submission(self):
-        from scripts.buat_pengumpulan import ROOT_DIR, assemble, collect
-        from src import cv_study
-        study = self.root / "latihan"
-        cv_study.build_bundle_protocol(self.out / "bundle", study, rehearsal=True, folds=2)
-        with self.assertRaisesRegex(ValueError, "Hasil studi belum lengkap"):
-            collect(study, rehearsal=False)
-        with self.assertRaisesRegex(ValueError, "submission"):
-            assemble(study, ROOT_DIR / "submission", rehearsal=True)
 
 
 if __name__ == "__main__":

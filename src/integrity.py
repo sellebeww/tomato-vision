@@ -33,7 +33,7 @@ DOCUMENTS = [
     "data/prepared/*/*", "data/training/*/bundle/*", "data/**/*.zip", "data/arsip_dataset/*.md",
     "data/arsip_dataset/*.csv", "data/arsip_dataset/*.json", "integrity/induk.csv", "src/config.py",
     "src/integrity.py", "src/provenance.py", "src/manifest.py", "src/dataset_split.py",
-    "scripts/ingest_kamera.py", "scripts/audit_dataset.py", "scripts/buat_pengumpulan.py", "scripts/slide_pengumpulan.py", "src/preprocessing.py", "src/cv_study.py",
+    "scripts/ingest_kamera.py", "scripts/audit_dataset.py", "scripts/pengumpulan_perbandingan.py", "scripts/slide_perbandingan.py", "src/preprocessing.py", "src/cv_study.py",
     "src/baselines.py",
 ]
 TABLES = {

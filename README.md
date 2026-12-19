@@ -5,7 +5,7 @@
 <p align="center"><b>Tomato Vision: Perbandingan Model Klasifikasi Kesegaran Tomat (Segar, Tidak Segar, Busuk) dari Fitur Klasik, CNN dari Nol, dan Transfer Learning</b></p>
 
 <p align="center">
-  <a href="https://colab.research.google.com/github/sellebeww/tomato-vision/blob/main/notebooks/tomato_vision_colab.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"></a>
+  <a href="https://colab.research.google.com/github/sellebeww/tomato-vision/blob/main/notebooks/tomato_vision.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"></a>
   <a href="https://github.com/sellebeww/tomato-vision/actions/workflows/pages.yml"><img src="https://github.com/sellebeww/tomato-vision/actions/workflows/pages.yml/badge.svg" alt="Deploy demo"></a>
   <img src="https://img.shields.io/badge/python-3.11-blue" alt="Python 3.11">
   <img src="https://img.shields.io/badge/TensorFlow-2.16.1-orange" alt="TensorFlow 2.16.1">
@@ -78,7 +78,7 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
 ```
 
-Tanpa instalasi: buka [notebook Colab](https://colab.research.google.com/github/sellebeww/tomato-vision/blob/main/notebooks/tomato_vision_colab.ipynb) (belum diuji di Colab; isinya sudah dijalankan lokal).
+Tanpa instalasi: buka [notebook Colab](https://colab.research.google.com/github/sellebeww/tomato-vision/blob/main/notebooks/tomato_vision.ipynb) (belum diuji di Colab; isinya sudah dijalankan lokal).
 
 ## Dataset
 
@@ -156,7 +156,7 @@ Diambil otomatis dari [`site/model_info.json`](site/model_info.json) (model `mob
 
 ### Studi historis CNN dari nol
 
-Hasil lama (CNN dari nol, 300 gambar, 100 grup; 45 gambar uji yang sudah pernah dinilai) tetap tersedia di [docs/EKSPERIMEN.md](docs/EKSPERIMEN.md) dan `outputs/experiments/foto_lama/`.
+Studi CNN dari nol pada 300 foto sendiri (100 grup) tetap ada di `outputs/experiments/foto_lama/`, karena studi perbandingan memakai fold dan tensornya. Alur data kamera ada di [docs/EKSPERIMEN.md](docs/EKSPERIMEN.md).
 
 ## Struktur proyek
 
@@ -165,8 +165,8 @@ src/             perbandingan_model, gabung_eksternal, lintas_sumber, peta_fokus
 site/            demo statis GitHub Pages (index.html, app.js, tomato-core.js, worker.js, model_info.json, data/)
 models/release/  model Keras yang sama dengan bobot demo
 data/eksternal/  data berlisensi dari sumber lain (ZIP tidak masuk git)
-notebooks/       tomato_vision_colab.ipynb
-scripts/         audit_dataset, ingest_kamera, buat_pengumpulan, sync_docs, dan skrip pendukung
+notebooks/       tomato_vision.ipynb (salinan Code.ipynb pengumpulan)
+scripts/         pengumpulan_perbandingan, slide_perbandingan, audit_dataset, ingest_kamera, sync_docs, dan skrip pendukung
 tests/           tes Python (unittest) dan tes JavaScript (js_parity, site_smoke)
 configs/ docs/   konfigurasi; dataset card, provenance, integritas, panduan eksperimen, poster
 tugas/           identitas tim dan template laporan

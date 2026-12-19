@@ -1,6 +1,6 @@
-# Dari foto asli sampai berkas pengumpulan
+# Alur data kamera: impor, pembekuan, dan studi
 
-> **Catatan (Desember 2026).** Panduan ini mendokumentasikan alur studi CNN dari nol (`src.cv_study`). Penelitian sekarang membandingkan 21 model dan memakai data publik tambahan; lihat [PERBANDINGAN_MODEL.md](PERBANDINGAN_MODEL.md). Paket `submission/` sekarang berisi revisi untuk studi perbandingan, dibuat dengan `python -m scripts.pengumpulan_perbandingan susun` lalu `kemas`; paket lama dari studi CNN ini sudah dihapus. Perintah `scripts.buat_pengumpulan` di bawah hanya untuk studi CNN.
+> **Catatan (Desember 2026).** Panduan ini mendokumentasikan alur studi CNN dari nol (`src.cv_study`). Penelitian sekarang membandingkan 21 model dan memakai data publik tambahan; lihat [PERBANDINGAN_MODEL.md](PERBANDINGAN_MODEL.md).
 
 Alur untuk dataset kamera. Foto disiapkan menurut [PEMOTRETAN.md](PEMOTRETAN.md). Semua perintah dijalankan dari
 root proyek.
@@ -89,31 +89,15 @@ Konfigurasi yang dibandingkan ada di `K2_CONFIGS` ([src/cv_study.py](../src/cv_s
 
 ## 4. Berkas pengumpulan
 
-Periksa `tugas/identitas.json` (kelas, grup, nomor grup, anggota, daftar alat AI). Kolom `analisis_tim` dapat diisi paragraf
-tim sendiri; paragraf itu ditambahkan ke bagian Analysis. Template resmi dicari di `tugas/template/` (salin dari
-dosen; tidak masuk git).
+Berkas pengumpulan dibuat dari studi perbandingan 21 model, bukan dari studi CNN di atas:
 
 ```bash
-python -m scripts.buat_pengumpulan susun --studi outputs/experiments/k2
-# buka DOCX di outputs/pengumpulan/ dengan Word, periksa tata letak, Simpan Sebagai PDF (nama sama, folder sama)
-python -m scripts.buat_pengumpulan kemas
+python -m scripts.pengumpulan_perbandingan susun   # laporan PDF, slide, notebook di outputs/pengumpulan_perbandingan/
+python -m scripts.pengumpulan_perbandingan kemas   # salin ke submission/ dan buat ZIP
 ```
 
-`susun` bekerja di `outputs/pengumpulan/`. `kemas` mengisi `submission/` hanya dengan berkas yang dikumpulkan:
-
-| Berkas (awalan `IS794-Deep Learning-<kelas>-<nomor grup>`) | Syarat tugas |
-|---|---|
-| `-Presentation.pptx` | PPT |
-| `-Presentation.pdf` | salinan PDF slide, diekspor dari PowerPoint (opsional) |
-| `-Code.ipynb` | notebook, sudah dijalankan dan berdiri sendiri (hanya butuh ZIP dataset) |
-| `-Report.pdf` | laporan pada template dosen |
-| `-Dataset.zip` | dataset |
-| `-Presentation Final.zip` | semua berkas di atas, untuk diunggah |
-
-`susun` melatih ulang model akhir satu kali di dalam notebook, jadi butuh waktu tambahan.
-
-Teks Analysis dibentuk dari angka studi menurut aturan sederhana. Tim wajib membacanya, menambahkan penjelasan dari
-pengamatan foto yang salah diklasifikasikan, dan memeriksa daftar rujukan.
+Laporan diisi ke template dosen (`tugas/template/`, tidak masuk git) lalu langsung diekspor ke PDF lewat Word; DOCX
+perantaranya tidak disimpan.
 
 ## Foto lama untuk eksperimen historis
 
@@ -126,7 +110,7 @@ Opsi ini mereproduksi eksperimen historis, pada arsip gambar historis. Berkas un
 
 ## Latihan tanpa foto kamera
 
-`--latihan` pada `audit_dataset`, `cv_study protocol`, dan `buat_pengumpulan susun` menjalankan alur pada data lain.
+`--latihan` pada `audit_dataset` dan `cv_study protocol` menjalankan alur pada data lain.
 Hasil latihan diberi tanda "LATIHAN", tidak boleh ditulis ke `submission/`, dan studi latihan ditolak sebagai berkas
 pengumpulan.
 

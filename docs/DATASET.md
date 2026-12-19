@@ -1,6 +1,6 @@
 # Dataset card dan protokol pengumpulan
 
-**Status 2 Desember 2026.** Bukti foto primer iPhone belum tersedia. Studi pengumpulan memakai 300 gambar dalam 100 grup. Asal foto bergantung pada pernyataan pemilik. Berkas foto awal belum tersedia untuk diperiksa. Set kurasi 117 gambar dan demo historis 82 gambar memakai pembagian terpisah. [Provenance](PROVENANCE.md) dan [audit proyek](audit/AUDIT_PROYEK_2026-12-02.md) merinci status masing-masing.
+**Status 2 Desember 2026.** Bukti foto primer iPhone belum tersedia. Studi pengumpulan memakai 300 gambar dalam 100 grup. Asal foto bergantung pada pernyataan pemilik. Berkas foto awal belum tersedia untuk diperiksa. Set kurasi 117 gambar dan demo historis 82 gambar memakai pembagian terpisah. [Provenance](PROVENANCE.md) merinci status masing-masing.
 
 ## Riwayat pernyataan pemilik pada 14 Oktober 2026
 

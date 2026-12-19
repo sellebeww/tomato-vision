@@ -78,7 +78,7 @@ assert.match(text, /GitHub Pages/);
 const links = await evaluate("[...document.querySelectorAll('#about a')].map(a=>({href:a.href,rel:a.rel,target:a.target}))");
 assert.equal(links.length, 2);
 assert.match(links[0].href, /github\.com\/.+\/tomato-vision#jalankan-versi-tensorflow$/);
-assert.match(links[1].href, /^https:\/\/colab\.research\.google\.com\/github\/.+\/notebooks\/tomato_vision_colab\.ipynb$/);
+assert.match(links[1].href, /^https:\/\/colab\.research\.google\.com\/github\/.+\/notebooks\/tomato_vision\.ipynb$/);
 for (const link of links) assert.match(link.rel, /noopener/);
 
 // Phone layout 360x640: no horizontal scroll, box inside the viewport, readable text

@@ -23,7 +23,7 @@ Kelima commit itu mencantumkan Vassel Goleyu sebagai penulis dalam metadata Git.
 | Menjalankan prediksi pada perangkat pengguna | Model Keras diekspor untuk inferensi di browser. [Skrip ekspor](../src/export_web.py) |
 | Menyatukan metode dan hasil dalam satu poster | Palet merah–hijau, susunan panel dataset dan hasil, serta riwayat perbaikan tipografi. [Poster](poster.png) |
 
-Bahan kerja yang tersedia secara lokal mencakup HTML poster di `submission/poster_sumber/`, presentasi PPTX dan laporan revisi di `submission/` (sumber DOCX di `outputs/pengumpulan_perbandingan/`; paket lama studi CNN sudah dihapus), [notebook](../notebooks/tomato_vision_colab.ipynb), serta protokol, tabel validasi silang, dan prediksi uji di `outputs/experiments/foto_lama/`. Riwayat poster dapat ditelusuri melalui `git log -- docs/poster.png`. Sketsa atau draft pra-Git yang bisa dikaitkan ke keputusan tertentu belum ditemukan di inventaris yang ditinjau.
+Bahan kerja yang tersedia secara lokal mencakup HTML poster di `submission/poster_sumber/`, presentasi PPTX dan laporan PDF di `submission/` (dibuat ulang oleh `scripts.pengumpulan_perbandingan`), [notebook](../notebooks/tomato_vision.ipynb), serta protokol, tabel validasi silang, dan prediksi uji di `outputs/experiments/foto_lama/`. Riwayat poster dapat ditelusuri melalui `git log -- docs/poster.png`. Sketsa atau draft pra-Git yang bisa dikaitkan ke keputusan tertentu belum ditemukan di inventaris yang ditinjau.
 
 ## Evaluasi kualitas dan keaslian
 
@@ -35,7 +35,7 @@ Bahan kerja yang tersedia secara lokal mencakup HTML poster di `submission/poste
 | Laporan PDF mengaitkan hasil dengan buah, perangkat, dan kondisi pemotretan, sementara perangkat dan kondisi belum dapat diverifikasi. | Rujukan yang tepat adalah kumpulan gambar historis yang diuji. Catatan pendamping paket menjelaskan batas tersebut dan sumber laporan diperbaiki untuk ekspor berikutnya. |
 | Metadata Office bisa menciptakan kesan riwayat yang lebih panjang dari bukti yang tersedia. | PPTX dan DOCX mencantumkan nama grup sebagai pembuat dan pengubah terakhir. Tanggal internal PPTX menunjuk 2013 dan DOCX menunjuk Agustus 2026. Gunakan berkas tersebut sebagai sumber yang dapat diperiksa, dan gunakan commit bertanggal untuk kronologi revisi yang tercatat. Metadata PDF menyebut perangkat lunak ekspor. |
 
-Tampilan yang seragam atau kalimat generik tidak cukup untuk menyimpulkan siapa yang mengerjakan sebuah bagian. Untuk asal foto, catatan verifikasi teknis saat ini mencakup 509 gambar dan menunjukkan kecocokan hash sumber. Registri mencatat 0 foto kamera terverifikasi. [Audit teknis sebelumnya](audit/AUDIT_PROYEK_2026-12-02.md)
+Tampilan yang seragam atau kalimat generik tidak cukup untuk menyimpulkan siapa yang mengerjakan sebuah bagian. Untuk asal foto, catatan verifikasi teknis saat ini mencakup 509 gambar dan menunjukkan kecocokan hash sumber. Registri mencatat 0 foto kamera terverifikasi.
 
 ## Penggunaan AI dan kontribusi anggota
 

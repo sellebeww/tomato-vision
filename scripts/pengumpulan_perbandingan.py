@@ -4,14 +4,17 @@
     python -m scripts.pengumpulan_perbandingan kemas    # ke submission/ (isi lama dihapus, kecuali poster_sumber/ dan README.md)
 
 Semua angka dibaca dari artefak studi (outputs/experiments/perbandingan_model/, site/data/perbandingan.json,
-models/release/) dan dari notebook yang dijalankan ulang di folder kosong. Templat Word, isian, dan ZIP memakai fungsi
-scripts.buat_pengumpulan. PDF dibuat lewat Microsoft Word dan PowerPoint (AppleScript).
+models/release/) dan dari notebook yang dijalankan ulang di folder kosong. Laporan diisi ke template dosen di folder
+sementara lalu diekspor ke PDF lewat Microsoft Word; slide lewat PowerPoint (AppleScript). Tidak ada DOCX yang disimpan.
 """
 import argparse
+import copy
 import csv
 import hashlib
+import inspect
 import io
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -23,8 +26,6 @@ from pprint import pformat
 import numpy as np
 import pandas as pd
 
-from scripts.buat_pengumpulan import (IDENTITY, NAVY, TEMPLATE, TOMATO, YELLOW, class_name, condition_similarity,
-                                      fill_template, file_names, load_identity, load_json, num, pct, source_of, write_zip)
 from src.artifacts import atomic_json
 from src.config import CLASS_NAMES, ROOT_DIR, resolve_path
 
@@ -51,6 +52,271 @@ OTHER_NAMES = {"regresi_logistik": "Regresi logistik (warna)", "svm_rbf": "SVM R
 FAMILIES = {"acuan": "acuan", "klasik": "klasik", "transfer": "transfer learning", "cnn_dari_nol": "CNN dari nol"}
 FAMILY_COLORS = {"acuan": "#B7C2BB", "klasik": "#E9A32B", "transfer": "#2F6B4F", "cnn_dari_nol": "#1D2B44"}
 DEMO_NAME = "MobileNetV2 + regresi logistik + data eksternal"
+
+
+# ------------------------------------------------------------------ bantuan laporan (dipindah dari penyusun CNN lama)
+IDENTITY = ROOT_DIR / "tugas/identitas.json"
+
+
+TEMPLATE = ROOT_DIR / "tugas/template/IS794_Gsl2026-2027__Project_Template.docx"
+
+
+TABLE_WIDTH = 5.9   # inci; sel isian template selebar sekitar 6,1 inci
+
+
+CRITERIA = {"segar": "Kulit kencang dan utuh", "tidak_segar": "Keriput atau layu jelas, belum membusuk",
+            "busuk": "Ada lesi pembusukan atau jamur yang jelas"}
+
+
+NAVY, TOMATO, YELLOW = "1D2B44", "B83227", "F2C14E"
+
+
+def pct(value):
+    return f"{value * 100:.1f}".replace(".", ",") + "%"
+
+
+def num(value):
+    return f"{value:.3f}".replace(".", ",")
+
+
+def class_name(name):
+    return name.replace("_", " ")
+
+
+def file_names(identity):
+    """Nama berkas mengikuti format tugas: IS794-Deep Learning-<kelas>-<kelompok>-..."""
+    clean = lambda value: re.sub(r'[\\/:*?"<>|]+', "_", str(value)).strip(" ._")
+    base = f"IS794-Deep Learning-{clean(identity['kelas'])}-{clean(identity.get('nomor_grup') or identity['grup'])}"
+    return dict(slides=f"{base}-Presentation.pptx", docx=f"{base}-Report.docx", pdf=f"{base}-Report.pdf",
+                slides_pdf=f"{base}-Presentation.pdf",
+                notebook=f"{base}-Code.ipynb", dataset=f"{base}-Dataset.zip", zip=f"{base}-Presentation Final.zip")
+
+
+def condition_similarity(frame):
+    """Porsi piksel yang nyaris sama antar kondisi satu buah, dibandingkan antar buah berbeda."""
+    from PIL import Image
+    load = lambda path: np.asarray(Image.open(resolve_path(path)).convert("RGB").resize((256, 256)), np.float32)
+    same = lambda a, b: float((np.abs(a - b).max(-1) < 12).mean())
+    fruits = [[load(p) for p in part.sort_values("label").filepath] for _, part in frame.groupby("group_id")
+              if part.label.nunique() > 1]
+    if len(fruits) < 2:
+        return None
+    within = [np.mean([same(images[0], other) for other in images[1:]]) for images in fruits]
+    between = [same(a[0], b[0]) for a, b in zip(fruits, fruits[1:])]
+    return dict(fruits=len(fruits), high=int(sum(w > .5 for w in within)), within=float(np.median(within)),
+                between=float(np.median(between)))
+
+
+def load_json(path):
+    if not path.is_file():
+        raise ValueError(f"Hasil studi belum lengkap: {path.name} tidak ada di {path.parent}")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_identity(path, rehearsal):
+    identity = load_json(Path(path))
+    empty = [k for k in ("judul", "tahap", "kelas", "grup", "anggota", "ai_tools") if not identity.get(k)]
+    if empty and not rehearsal:
+        raise ValueError(f"Isi dulu di {path}: {', '.join(empty)}")
+    return identity
+
+
+def sign(document, author):
+    """Ganti metadata bawaan template atau pustaka (nama pembuat templat, komentar generator)."""
+    properties = document.core_properties
+    properties.author = properties.last_modified_by = author or "Tomato Vision"
+    properties.comments, properties.title = "", "Tomato Vision"
+
+
+def center_letterhead(document):
+    """Kop: logo tetap di kiri, kolom kosong selebar sama di kanan, dan tabelnya di tengah halaman."""
+    from docx.oxml.ns import qn
+    from docx.shared import Twips
+    for table in document.sections[0].header.tables:
+        tbl = table._tbl
+        grid = tbl.tblGrid.gridCol_lst
+        if len(grid) != 2:
+            continue
+        total, side = int(sum(g.w for g in grid)), int(Twips(1200))
+        extra = tbl.tblGrid.makeelement(qn("w:gridCol"), {})
+        tbl.tblGrid.append(extra)
+        widths = [side, total - 2 * side, side]
+        for column, width in zip([*grid, extra], widths):
+            column.w = width
+        for row in tbl.tr_lst:
+            logo, title = row.tc_lst
+            blank = copy.deepcopy(logo)
+            for child in blank.p_lst:
+                blank.remove(child)
+            blank.append(blank.makeelement(qn("w:p"), {}))
+            row.append(blank)
+            for cell, width in zip((logo, title, blank), widths):
+                cell.width = width
+        properties = tbl.tblPr
+        for old in properties.findall(qn("w:tblInd")) + properties.findall(qn("w:jc")):
+            properties.remove(old)
+        middle = properties.makeelement(qn("w:jc"), {qn("w:val"): "center"})
+        properties.insert_element_before(middle, "w:tblCellSpacing", "w:tblBorders", "w:shd", "w:tblLayout",
+                                         "w:tblCellMar", "w:tblLook")
+
+
+def fill_template(template, content, members, target, banner=None, author=None):
+    import docx
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml.ns import qn
+    from docx.shared import Inches, Pt
+    from docx.text.paragraph import Paragraph
+
+    document = docx.Document(template)
+    cells = [row.cells[0] for row in document.tables[0].rows]
+
+    def find(heading):
+        for start, cell in enumerate(cells):
+            if cell.text.strip().startswith(heading):
+                for candidate in cells[start:]:
+                    for paragraph in candidate.paragraphs:
+                        if paragraph.text.strip() == "…":
+                            return candidate, paragraph
+        raise ValueError(f"Template tidak memuat bagian '{heading}'")
+
+    # Semua tempat isian dicari sebelum diisi, supaya teks yang ditulis tidak dikira judul bagian.
+    places = {heading: find(heading) for heading in [*content, "Member"]}
+
+    def paragraph(cell, text, size=10, italic=False, align=WD_ALIGN_PARAGRAPH.JUSTIFY, font=None):
+        p = cell.add_paragraph()
+        p.alignment = align
+        p.paragraph_format.space_after = Pt(4)
+        run = p.add_run(text)
+        run.font.size, run.italic = Pt(size), italic
+        if font:
+            run.font.name = font
+        return p
+
+    def keep_row(row, with_next=True):
+        row._tr.get_or_add_trPr().append(row._tr.makeelement(qn("w:cantSplit"), {}))
+        if with_next:
+            for each in row.cells:
+                for p in each.paragraphs:
+                    p.paragraph_format.keep_with_next = True
+
+    def cell_margins(tbl, top, bottom):
+        margins = tbl.tblPr.makeelement(qn("w:tblCellMar"), {})
+        for edge, twips in (("top", top), ("left", 80), ("bottom", bottom), ("right", 80)):
+            margins.append(margins.makeelement(qn(f"w:{edge}"), {qn("w:w"): str(twips), qn("w:type"): "dxa"}))
+        tbl.tblPr.insert_element_before(margins, "w:tblLook", "w:tblCaption", "w:tblDescription", "w:tblPrChange")
+
+    def table(cell, headers, rows):
+        made = cell.add_table(rows=1, cols=len(headers))
+        for r, values in enumerate([headers, *rows]):
+            target_cells = made.rows[0].cells if r == 0 else made.add_row().cells
+            for target_cell, value in zip(target_cells, values):
+                target_cell.text = str(value)
+                spacing = target_cell.paragraphs[0].paragraph_format
+                spacing.space_before = spacing.space_after = Pt(0)
+                spacing.line_spacing = 1.0
+                for run in target_cell.paragraphs[0].runs:
+                    run.font.size, run.bold = Pt(8), r == 0
+        # Lebar kolom mengikuti panjang isi, totalnya lebih sempit daripada sel induk supaya tidak melewati garis.
+        weights = [min(max(max(len(str(v)) for v in column), 8), 32) for column in zip(headers, *rows)]
+        made.autofit = False
+        for column, grid, weight in zip(made.columns, made._tbl.tblGrid.gridCol_lst, weights):
+            grid.w = width = int(Inches(TABLE_WIDTH) * weight / sum(weights))
+            for each in column.cells:
+                each.width = width
+        properties = made._tbl.tblPr
+        total = properties.find(qn("w:tblW"))
+        total.set(qn("w:type"), "dxa")
+        total.set(qn("w:w"), str(int(TABLE_WIDTH * 1440)))
+        indent = properties.makeelement(qn("w:tblInd"), {qn("w:w"): "80", qn("w:type"): "dxa"})
+        borders = properties.makeelement(qn("w:tblBorders"), {})
+        for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            borders.append(borders.makeelement(qn(f"w:{edge}"), {qn("w:val"): "single", qn("w:sz"): "4",
+                                                                 qn("w:color"): "808080"}))
+        after = ("w:shd", "w:tblLayout", "w:tblCellMar", "w:tblLook")
+        properties.insert_element_before(indent, "w:tblBorders", *after)
+        properties.insert_element_before(borders, *after)
+        cell_margins(made._tbl, 0, 0)
+        cell.paragraphs[-1].paragraph_format.space_after = Pt(0)   # paragraf wajib sesudah tabel dibuat tipis
+        cell.paragraphs[-1].paragraph_format.line_spacing = Pt(8)
+        for row in made.rows:  # tabel kecil tidak terpotong antar halaman
+            keep_row(row, with_next=row._tr is not made.rows[-1]._tr)
+
+    cell_margins(document.tables[0]._tbl, 60, 60)   # teks tidak menempel pada garis sel
+
+    # Baris judul dan petunjuk template tidak terpotong dan ikut ke halaman isinya.
+    filled = [each._tc for each, _ in places.values()]
+    for row in document.tables[0].rows:
+        if row.cells[0]._tc not in filled:
+            keep_row(row)
+
+    member_cell, member_mark = places.pop("Member")
+    numbered = [p for p in member_cell.paragraphs if p.style.name == "List Paragraph"]
+    if not numbered:
+        raise ValueError("Template tidak memuat daftar anggota")
+    while len(numbered) < len(members):
+        clone = copy.deepcopy(numbered[-1]._p)
+        numbered[-1]._p.addnext(clone)
+        numbered.append(Paragraph(clone, numbered[-1]._parent))
+    for i, p in enumerate(numbered):
+        if i < len(members):
+            p.add_run(members[i])
+        else:
+            p._p.getparent().remove(p._p)
+    member_mark._p.getparent().remove(member_mark._p)
+
+    figure = 0
+    for heading, blocks in content.items():
+        cell, mark = places[heading]
+        mark._p.getparent().remove(mark._p)
+        if banner and heading == "Project of Week:":
+            paragraph(cell, banner, 12).runs[0].bold = True
+        for block in blocks:
+            if block[0] == "p":
+                paragraph(cell, block[1], 9 if heading == "References" else 10)
+            elif block[0] == "bullets":
+                for item in block[1]:
+                    paragraph(cell, "• " + item, align=WD_ALIGN_PARAGRAPH.LEFT)
+            elif block[0] == "code":
+                paragraph(cell, block[1], 8, align=WD_ALIGN_PARAGRAPH.LEFT, font="Courier New")
+            elif block[0] == "table":
+                table(cell, block[1], block[2])
+            else:
+                figure += 1
+                p = cell.add_paragraph()
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p.paragraph_format.keep_with_next = True
+                p.add_run().add_picture(str(block[1]), width=Inches(5.1))
+                paragraph(cell, f"Gambar {figure}. {block[2]}", 8, True, WD_ALIGN_PARAGRAPH.CENTER)
+        if not cell.paragraphs:   # sel Word wajib diakhiri paragraf
+            cell.add_paragraph()
+        for p in cell.paragraphs:   # baris kosong bawaan template dibuang
+            before, after = p._p.getprevious(), p._p.getnext()
+            if (not p.text.strip() and not p._p.xpath(".//w:drawing") and before.tag != qn("w:tbl")
+                    and (after is not None or before.tag == qn("w:p"))):
+                p._p.getparent().remove(p._p)
+    left = [p.text for c in cells for p in c.paragraphs if p.text.strip() == "…"]
+    if left:
+        raise ValueError(f"Masih ada {len(left)} bagian template yang kosong")
+    center_letterhead(document)
+    sign(document, author)
+    document.save(target)
+
+
+def source_of(*functions):
+    """Kode asli proyek disalin ke notebook; impor antar modul dibuang karena semuanya ada di satu berkas."""
+    text = "\n\n".join(inspect.getsource(f).rstrip() for f in functions)
+    return re.sub(r"(?m)^[ \t]*from src[.\w]* import .*\n", "", text)
+
+
+def write_zip(target, folder, paths):
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in paths:
+            archive.write(path, path.relative_to(folder).as_posix())
+    with zipfile.ZipFile(target) as archive:
+        if archive.testzip() is not None:
+            raise ValueError(f"ZIP rusak: {target.name}")
+
+
 
 REFERENCES = [
     "Y. Shu, J. Zhang, Y. Wang, and Y. Wei, “Fruit Freshness Classification and Detection Based on the ResNet-101 Network and Non-Local Attention Mechanism,” Foods, vol. 14, art. 1987, 2025, doi: 10.3390/foods14111987.",
@@ -702,7 +968,7 @@ def sections(facts, identity, figure, notebook, focus):
         ["Augmentasi data + momentum BatchNorm 0,9", "Data kecil; tanpa variasi CNN menghafal foto latih",
          f"CNN tanpa augmentasi {num(s['cnn_plain']['macro_f1'])}", f"CNN + augmentasi {num(s['cnn_aug']['macro_f1'])}"],
         ["Dropout 0,5, early stopping, lr plateau", "Dipakai di semua CNN untuk menahan overfit dan memilih epoch "
-         "terbaik", f"maks. 40 epoch", f"berhenti di epoch {after['epoch_dijalankan']}, bobot terbaik epoch "
+         "terbaik", "maks. 40 epoch", f"berhenti di epoch {after['epoch_dijalankan']}, bobot terbaik epoch "
          f"{after['epoch_terbaik']} (No. 4b)"],
         ["Regularisasi lebih kuat (residual, L2, SpatialDropout, GroupNorm)", "Dicoba untuk menekan overfit lebih jauh",
          f"CNN + augmentasi {num(s['cnn_aug']['macro_f1'])}", f"teregularisasi {num(s['cnn_reg']['macro_f1'])} (lebih buruk)"],
@@ -916,6 +1182,9 @@ def office_pdf(source):
     end repeat
     set d to document "{inside.name}"
     save as d file name "{pdf}" file format format PDF
+    try
+        close document "{inside.name}" saving no
+    end try
 end tell'''
     else:
         body = f'''tell application "Microsoft PowerPoint"
@@ -940,6 +1209,18 @@ end tell'''
     finally:
         inside.unlink(missing_ok=True)
         pdf.unlink(missing_ok=True)
+
+
+def report_pdf(template, content, identity, target):
+    """Isi template resmi (DOCX) di folder sementara, ekspor ke PDF, lalu buang DOCX-nya: yang disimpan hanya PDF."""
+    with tempfile.TemporaryDirectory() as folder:
+        docx = Path(folder) / target.with_suffix(".docx").name
+        fill_template(template, content, identity["anggota"], docx, None, identity["grup"])
+        made = office_pdf(docx)
+        if not made:
+            raise ValueError("PDF laporan gagal dibuat lewat Word; DOCX sementara tidak disimpan")
+        shutil.move(made, target)
+    return target
 
 
 def poster(staging, base):
@@ -968,10 +1249,10 @@ def assemble(output=OUTPUT, identity=IDENTITY, template=TEMPLATE):
     write_zip(staging / files["dataset"], staging, sorted(p for p in (staging / "dataset").rglob("*") if p.is_file()))
     notebook = build_notebook(facts, staging / files["dataset"], staging / files["notebook"])
     content, short = sections(facts, identity, figure, notebook, focus)
-    fill_template(template, content, identity["anggota"], staging / files["docx"], None, identity["grup"])
     from scripts.slide_perbandingan import build_slides
     slides = build_slides(facts, short, content, identity, figure, focus, staging / files["slides"])
-    pdfs = {name: office_pdf(staging / files[name]) for name in ("docx", "slides")}
+    pdfs = {"laporan": report_pdf(template, content, identity, staging / files["pdf"]),
+            "slides": office_pdf(staging / files["slides"])}
     posters = poster(staging, files["dataset"].rsplit("-Dataset.zip", 1)[0])
     atomic_json(staging / "status.json", dict(
         dibuat=datetime.now().astimezone().isoformat(timespec="seconds"), studi="perbandingan_model",
@@ -984,7 +1265,7 @@ def assemble(output=OUTPUT, identity=IDENTITY, template=TEMPLATE):
 
 
 def package(output=OUTPUT, target=SUBMISSION):
-    """Periksa berkas, cadangkan isi submission/ yang lama, lalu salin berkas baru dan ZIP presentasinya."""
+    """Periksa berkas, hapus isi submission/ yang lama, lalu salin berkas baru dan ZIP presentasinya."""
     import nbformat
     output, target = resolve_path(output), resolve_path(target)
     files = load_json(output / "status.json")["berkas"]
@@ -993,10 +1274,11 @@ def package(output=OUTPUT, target=SUBMISSION):
     needed += [output / f"{base}-Poster.pdf", output / f"{base}-Poster.png"]
     missing = [p.name for p in needed if not p.is_file()]
     if missing:
-        raise ValueError(f"Belum ada: {', '.join(missing)} (PDF: buka DOCX/PPTX di Office, Simpan Sebagai PDF)")
-    for pdf, source in ((files["pdf"], files["docx"]), (files["slides_pdf"], files["slides"])):
-        if (output / pdf).read_bytes()[:5] != b"%PDF-" or (output / pdf).stat().st_mtime < (output / source).stat().st_mtime:
-            raise ValueError(f"{pdf} rusak atau lebih lama daripada {source}")
+        raise ValueError(f"Belum ada: {', '.join(missing)} (jalankan ulang `susun`)")
+    if any((output / files[k]).read_bytes()[:5] != b"%PDF-" for k in ("pdf", "slides_pdf")):
+        raise ValueError("PDF laporan atau slide rusak")
+    if (output / files["slides_pdf"]).stat().st_mtime < (output / files["slides"]).stat().st_mtime:
+        raise ValueError(f"{files['slides_pdf']} lebih lama daripada {files['slides']}")
     notebook = nbformat.read(output / files["notebook"], as_version=4)
     nbformat.validate(notebook)
     if any(c.execution_count is None or any(o.output_type == "error" for o in c.outputs)
@@ -1027,7 +1309,7 @@ def main():
             output, pdfs = assemble()
             print(f"Berkas disusun di {output}")
             for name, pdf in pdfs.items():
-                print(f"PDF {name}: {pdf.name}" if pdf else f"PDF {name} gagal dibuat otomatis; ekspor manual dari Office.")
+                print(f"PDF {name}: {pdf.name}" if pdf else f"PDF {name} gagal dibuat otomatis; buka PPTX di PowerPoint lalu Simpan Sebagai PDF.")
         else:
             final, removed = package()
             print(f"Dihapus dari submission/: {', '.join(removed) or '-'}\nUnggah: {final}")

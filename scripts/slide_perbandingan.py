@@ -1,4 +1,4 @@
-"""Slide presentasi revisi (studi perbandingan model), gaya sama dengan scripts.slide_pengumpulan.
+"""Slide presentasi revisi (studi perbandingan model).
 
 Dipanggil oleh scripts.pengumpulan_perbandingan; semua angka dibaca dari artefak studi dan notebook.
 """
@@ -6,14 +6,32 @@ import io
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
-from scripts.buat_pengumpulan import CRITERIA, class_name, num, pct, sign
-from scripts.pengumpulan_perbandingan import DEMO_NAME, DEMO_URL, FAMILIES, limitations, model_label
-from scripts.slide_pengumpulan import (AMBER, CLASS_COLORS, FOREST, HEAD, INK, LEAF, LINE, MIST, MONO, MUTED, PALE, ROT,
-                                       TOMATO, WHITE, split_fruit, stream)
+from scripts.pengumpulan_perbandingan import (CRITERIA, DEMO_NAME, DEMO_URL, class_name, limitations, model_label,
+                                              num, pct, sign)
 from src.config import CLASS_NAMES, resolve_path
 
+FOREST, LEAF, MIST, LINE = "10251C", "2F6B4F", "EFF5EE", "C9D8CC"
+TOMATO, AMBER, ROT = "D7392B", "E9A32B", "6B4436"
+INK, MUTED, PALE, WHITE = "17211C", "55655B", "C4D6CB", "FFFFFF"
+CLASS_COLORS = dict(zip(CLASS_NAMES, (TOMATO, AMBER, ROT)))
+HEAD, MONO = "Cambria", "Courier New"
 STAGES = ("Masalah", "Data & model", "Hasil")
 FAMILY_FILL = {"acuan": "B7C2BB", "klasik": AMBER, "transfer": LEAF, "cnn_dari_nol": "1D2B44"}
+
+
+def stream(image):
+    data = io.BytesIO()
+    image.save(data, "JPEG", quality=90)
+    data.seek(0)
+    return data
+
+
+def split_fruit(fresh, rotten, width, height):
+    """Satu buah, setengah segar setengah busuk."""
+    left, right = (ImageOps.fit(Image.open(p).convert("RGB"), (width, height), Image.LANCZOS) for p in (fresh, rotten))
+    left.paste(right.crop((width // 2, 0, width, height)), (width // 2, 0))
+    return left
+
 
 
 def build_slides(facts, s, content, identity, figure, focus, target):
