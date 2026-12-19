@@ -1,4 +1,4 @@
-"""Cari kandidat berkas asli untuk foto lama di folder atau ZIP (misalnya ekspor data ChatGPT).
+"""Cari kandidat berkas asli untuk foto lama di folder atau ZIP (misalnya arsip ekspor data).
 
     python -m scripts.cocokkan_sumber ~/Downloads/ekspor.zip ~/Pictures/dari_iphone
 

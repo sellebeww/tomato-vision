@@ -28,6 +28,11 @@ self.onmessage = async event => {
         (done, total) => self.postMessage({ type: 'progress', id: message.id, done, total }));
       delete result._raw_views;
       self.postMessage({ type: 'result', id: message.id, result });
+    } else if (message.type === 'focus') {
+      if (!model) throw new Error('Model belum siap.');
+      const result = TomatoCore.focusPixels(model, new Uint8ClampedArray(message.rgba), message.width, message.height, 4, message.grid,
+        (done, total) => self.postMessage({ type: 'progress', id: message.id, done, total }));
+      self.postMessage({ type: 'result', id: message.id, result });
     }
   } catch (error) {
     self.postMessage({ type: 'error', id: message.id, message: error.message || String(error) });

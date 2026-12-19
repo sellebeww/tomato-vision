@@ -11,7 +11,7 @@ from pathlib import Path
 from src.integrity import audit_log, build, export, sign, verify
 from src.provenance import STATUSES
 
-AI = "personal_ai_processed_owner_attested"
+HISTORICAL = "historical_owner_attested"
 FIELDS = ["id", "sha256", "label", "status_provenance", "bukti_kamera", "file", "asal"]
 
 
@@ -28,10 +28,10 @@ class IntegrityTest(unittest.TestCase):
             handle.writestr("fresh/x.jpg", b"foto-b")
         self.rows = [
             dict(id="own_208_segar", sha256=hashlib.sha256(b"foto-a").hexdigest(), label="segar",
-                 status_provenance=AI, bukti_kamera="tidak_ada", file="utama/segar/own_208_segar.jpg",
+                 status_provenance=HISTORICAL, bukti_kamera="tidak_ada", file="utama/segar/own_208_segar.jpg",
                  asal="data/raw/own_208_segar.jpg"),
             dict(id="d200_001_segar", sha256=hashlib.sha256(b"foto-b").hexdigest(), label="segar",
-                 status_provenance=AI, bukti_kamera="tidak_ada", file="", asal="Z.zip:fresh/x.jpg")]
+                 status_provenance=HISTORICAL, bukti_kamera="tidak_ada", file="", asal="Z.zip:fresh/x.jpg")]
         self.records(self.rows)
         self.put("docs/DATASET.md", b"isi dokumen")
 
@@ -98,7 +98,7 @@ class IntegrityTest(unittest.TestCase):
         self.put("data/annotations.csv", f"filepath,sha256,label\nx,{self.rows[0]['sha256']},busuk\n".encode())
         self.assertDetected("annotations.csv: label own_208_segar berbeda")
         self.put("data/arsip_dataset/labels.csv",
-                 f"id,sha256,label,status_provenance\nown_208,{'0' * 64},busuk,{AI}\n".encode())
+                 f"id,sha256,label,status_provenance\nown_208,{'0' * 64},busuk,{HISTORICAL}\n".encode())
         self.assertDetected("labels.csv tidak sinkron dengan seleksi.csv: own_208")
 
     def test_manifest_requires_reason_and_parent_and_keeps_history(self):

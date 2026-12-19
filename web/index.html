@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Klasifikasi kesegaran tomat menggunakan CNN dari nol berbasis TensorFlow.">
+  <meta name="description" content="Klasifikasi kesegaran tomat: perbandingan fitur klasik, CNN dari nol, dan transfer learning.">
   <title>Tomato Vision · Klasifikasi Kesegaran Tomat</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -12,15 +12,14 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#prediction"><img class="brand-mark" src="/logo.png" alt="" width="40" height="40"> Tomato Vision <span class="tag">RESEARCH STUDIO</span></a>
+    <a class="brand" href="#prediction"><img class="brand-mark" src="/logo.png" alt="" width="40" height="40"> Tomato Vision</a>
     <span class="local"><span class="dot"></span> Lokal · Data tetap di perangkat</span>
   </header>
   <main>
     <section class="hero">
-      <div><p class="eyebrow">COMPUTER VISION / TENSORFLOW</p><h1>Kenali kesegaran.<br><span>Pahami hasilnya.</span></h1>
-      <p class="project-title">Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol</p>
-      <p class="muted">CNN dilatih dari nol. Tiga kelas kondisi visual. Data dan evaluasi yang dapat ditelusuri.</p></div>
-      <aside class="hero-note"><span class="eyebrow">ALUR PENELITIAN</span><ol><li>Foto sendiri & label</li><li>Split berdasarkan buah</li><li>Latih CNN & evaluasi</li><li>Prediksi dengan tinjauan</li></ol></aside>
+      <div><p class="eyebrow">APLIKASI LOKAL</p><h1>Analisis kondisi <span>visual tomat</span></h1>
+      <p class="muted">Pilih foto satu tomat untuk melihat probabilitas segar, tidak segar, dan busuk. Hasil yang meragukan ditandai untuk ditinjau.</p></div>
+      <aside class="hero-note"><span class="eyebrow">ALUR PENELITIAN</span><ol><li>Periksa sumber foto dan label</li><li>Bagi data berdasarkan grup</li><li>Latih dan evaluasi CNN</li><li>Tinjau prediksi yang meragukan</li></ol></aside>
     </section>
     <div id="status" class="notice" role="status">Memuat model dan status dataset…</div>
     <nav class="tabs" aria-label="Menu utama">
@@ -43,9 +42,9 @@
       <p class="footnote">Batas penggunaan: klasifikasi kondisi visual, bukan pemeriksaan keamanan pangan. Tidak mendeteksi objek non-tomat atau banyak buah. Probabilitas tinggi tidak menjamin kebenaran.</p>
     </section>
     <section id="dataset" class="tab-panel" hidden>
-      <div class="section-heading"><div><p class="eyebrow">DATA MILIK SENDIRI</p><h2>Dataset yang bisa dipertanggungjawabkan.</h2></div><span id="data-state" class="chip">Memuat…</span></div>
+      <div class="section-heading"><div><p class="eyebrow">INVENTARIS DATA</p><h2>Gambar dan label eksperimen.</h2></div><span id="data-state" class="chip">Memuat…</span></div>
       <div id="data-stats" class="stats"></div>
-      <div class="panel"><h3>Tambahkan foto sendiri</h3><p class="muted">Foto asli disimpan tanpa perubahan. File identik tidak diimpor dua kali.</p>
+      <div class="panel"><h3>Tambahkan foto sendiri</h3><p class="muted">Berkas unggahan disimpan tanpa perubahan. Impor ini mencatat deklarasi pengunggah. Verifikasi akuisisi iPhone dilakukan lewat alur kamera K2.</p>
         <label class="check"><input id="own-attestation" type="checkbox"> Foto yang saya unggah adalah hasil pemotretan saya sendiri.</label>
         <div class="actions import-row"><input id="import-files" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="Foto sendiri untuk ditambahkan"><button id="import">Impor foto</button></div><p id="import-message" role="status"></p>
       </div>
@@ -59,8 +58,8 @@
       <div class="two-columns"><div class="panel"><h3>Pemeriksaan sebelum training</h3><div id="readiness"></div><button id="refresh" class="secondary">Periksa ulang dataset</button></div>
       <div class="panel"><h3>Jalankan eksperimen</h3><p class="muted">Membandingkan baseline dan dua konfigurasi CNN. Pemilihan model memakai validation; test dievaluasi setelah pemilihan.</p>
       <label>Maksimum epoch per kandidat<input id="epochs" type="number" min="1" max="100" value="40"></label>
-      <p class="footnote">Validation/test hanya foto sendiri. Tetap perlu cukup buah independen di setiap kelas. Training memakai CPU dan dapat memerlukan beberapa menit atau lebih.</p>
-      <button id="train" disabled>Mulai training foto sendiri</button><p id="train-message" role="status"></p></div></div>
+      <p class="footnote">Validation dan test memakai gambar berlabel dari inventaris. Evaluasi data primer memerlukan verifikasi lewat alur kamera K2. Training memakai CPU dan dapat memerlukan beberapa menit atau lebih.</p>
+      <button id="train" disabled>Mulai training eksperimen</button><p id="train-message" role="status"></p></div></div>
       <div class="panel"><div class="section-heading"><h3>Log eksperimen</h3><span id="job-state" class="chip">Belum berjalan</span></div><pre id="job-log">Belum ada training dari sesi aplikasi ini.</pre><div class="actions"><button id="reload-model" class="secondary">Muat model terpilih terbaru</button><button id="cancel-training" class="secondary" disabled>Hentikan training</button></div><p class="footnote">Menghentikan training atau server mempertahankan file yang sudah dibuat. Model terpilih tidak diganti oleh eksperimen yang belum selesai.</p></div>
     </section>
     <section id="evaluation" class="tab-panel" hidden>
@@ -71,7 +70,7 @@
       <div class="panel"><h3>Kurva pembelajaran</h3><img id="learning-curve" class="plot" alt="Kurva accuracy dan loss training serta validation" hidden></div>
       <div class="panel"><h3>Robustness awal</h3><p class="muted">Perubahan pencahayaan dan blur pada test. Bukan pengganti evaluasi pada sesi pemotretan baru.</p><div id="robustness" class="table-wrap"></div></div>
     </section>
-    <footer><strong>Tomato Vision</strong><span>TensorFlow · CNN dari nol · Dataset dengan provenance</span><span>Hasil model perlu diverifikasi pada foto baru</span></footer>
+    <footer><strong>Tomato Vision</strong><span>TensorFlow · Model demo: MobileNetV2 + regresi logistik · Dataset dengan provenance</span><span>Hasil model perlu diverifikasi pada foto baru</span></footer>
   </main>
 </body>
 </html>

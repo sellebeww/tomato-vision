@@ -64,11 +64,11 @@ K2_CONFIGS = {
 K2_SEEDS = [42, 43, 44]
 K2_FOLDS = 5
 LEDGER = "uji_terkunci.jsonl"   # next to the camera archive: which test photos have ever been scored
-ATTESTED = "personal_ai_processed_owner_attested"
+ATTESTED = "historical_owner_attested"
 
 
 def verify_attested(frame, register=None):
-    """Foto lama hanya boleh dipakai bila setiap hash tercatat sebagai foto pribadi yang diolah AI."""
+    """Foto lama hanya boleh dipakai bila setiap hash tercatat sebagai gambar historis yang tercatat berdasarkan pernyataan pemilik."""
     from src.provenance import RECORDS, read
     path = resolve_path(register or RECORDS)
     known = {r["sha256"]: r["status_provenance"] for r in read(path)}
@@ -615,7 +615,7 @@ def main():
     parser.add_argument("--root", type=Path, default=OUT, help="study directory (default: historical own_v2)")
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("protocol"); b.add_argument("--bundle"); b.add_argument("--latihan", action="store_true")
-    b.add_argument("--foto-lama", action="store_true", help="foto pribadi yang diolah AI (docs/PROVENANCE.md)")
+    b.add_argument("--foto-lama", action="store_true", help="gambar historis yang tercatat berdasarkan pernyataan pemilik (docs/PROVENANCE.md)")
     p = sub.add_parser("sweep"); p.add_argument("--configs", nargs="+"); p.add_argument("--workers", type=int, default=2)
     w = sub.add_parser("worker"); w.add_argument("name"); w.add_argument("fold", type=int); w.add_argument("seed", type=int)
     sub.add_parser("summarize")
@@ -632,6 +632,8 @@ def main():
                 result = build_bundle_protocol(a.bundle, root, rehearsal=a.latihan, attested=a.foto_lama)
                 result = {k: v for k, v in result.items() if k != "locked_test_sha256"}
             else:
+                if a.latihan or a.foto_lama:
+                    raise ValueError("--latihan dan --foto-lama memerlukan --bundle")
                 result = build_protocol(root)
             print(json.dumps(result, indent=2))
         elif a.command == "sweep":

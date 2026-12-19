@@ -111,8 +111,10 @@ def file_names(identity):
                 notebook=f"{base}-Code.ipynb", dataset=f"{base}-Dataset.zip", zip=f"{base}-Presentation Final.zip")
 
 
-PHOTO_TOOL = ("ChatGPT (OpenAI): memoles dan mengolah foto tomat pada dataset (pernyataan pemotret); rincian perubahan "
-              "tidak terdokumentasi.")
+PHOTO_HISTORY_NOTE = (
+    "Menurut keterangan pemilik, foto sumber studi historis diolah dengan AI. "
+    "Berkas kamera dan rincian pengolahan belum tersedia untuk pemeriksaan."
+)
 
 
 def condition_similarity(frame):
@@ -214,13 +216,14 @@ def export_dataset(facts, folder):
     labels = pd.DataFrame(rows)   # urutan studi dipertahankan agar notebook mengulang training yang sama
     labels.to_csv(folder / "labels.csv", index=False)
     table = pd.crosstab(labels.label, labels.role).to_string()
-    about = ("Status: Personal Photo, AI-Processed (Owner-Attested). Menurut pernyataan pemotret, foto diambil sendiri\n"
-             "dengan HP lalu diolah dengan ChatGPT. Berkas asli kamera dan EXIF tidak tersedia.\n"
+    about = ("Status: gambar historis, berkas asli belum terverifikasi. Menurut pemilik, foto sumber\n"
+             "diambil dengan iPhone. Berkas asli dan EXIF tidak tersedia.\n"
+             "**Bukti data primer perlu dilengkapi.** Dataset ini menyimpan gambar olahan untuk reproduksi eksperimen historis.\n"
              "`labels.csv`: satu baris per foto (ID buah, peran dev/test, fold, SHA-256, status asal).\n"
              if facts["attested"] else
              "`labels.csv`: satu baris per foto (ID buah, sudut, peran dev/test, fold, hash salinan dan hash berkas asli,\n"
              "perangkat, tanggal potret). Gambar adalah salinan JPEG sisi panjang 1120 px, sRGB, tanpa EXIF (termasuk GPS).\n"
-             "Berkas asli kamera disimpan pemilik dan tidak disertakan.\n")
+             "Data primer dikumpulkan langsung oleh tim. Berkas asli kamera disimpan pemilik dan tidak disertakan.\n")
     (folder / "README.md").write_text(
         "# Dataset Tomato Vision\n\n"
         f"{len(labels)} foto dari {labels.fruit_id.nunique()} buah. Kelas: {', '.join(CLASS_NAMES)}.\n\n"
@@ -432,7 +435,7 @@ def limitations(facts):
     if facts["attested"]:
         fruits = facts["frame"][facts["frame"].split == "test"].group_id.nunique()
         items = [f"data uji hanya {group['n']} foto dari {fruits} buah",
-                 "foto sudah diolah dengan ChatGPT dan berkas asli kameranya tidak tersedia",
+                 "berkas asli kamera dan rincian riwayat gambar tidak tersedia",
                  "latar dan posisi ketiga kondisi tiap buah nyaris sama, sehingga model dapat mempelajari jejak "
                  "pengolahan",
                  "label belum diperiksa penilai kedua"]
@@ -469,16 +472,18 @@ def sections(facts, report, identity, figures):
         f"dikunci sejak awal. Kami membandingkan {len(cv)} konfigurasi CNN dengan cross-validation {folds} fold dan "
         f"{seeds} seed, memilih satu konfigurasi dengan aturan yang sudah ditetapkan, kemudian mengujinya satu kali.",
         f"Pada data uji, model terpilih memperoleh macro-F1 {num(result['macro_f1']['mean'])} dan menebak benar "
-        f"{group['correct']} dari {group['n']} buah-kondisi. Angka tersebut hanya berlaku untuk buah, perangkat, dan "
-        "kondisi pemotretan yang ada dalam data kami. Model ini tidak dimaksudkan untuk menilai keamanan pangan.",
+        f"{group['correct']} dari {group['n']} kelompok buah-kondisi setelah probabilitas digabungkan lintas seed "
+        "dan sudut foto di tiap kelompok. "
+        "Angka tersebut menggambarkan kinerja pada kumpulan gambar yang diuji. Model menilai kondisi visual permukaan.",
     ]
     if facts["attested"]:
         owner = identity.get("pemotret") or "pemilik dataset"
-        background[1] = background[1].replace("dari foto yang kami kumpulkan sendiri", "dari foto tomat milik sendiri")
+        background[1] = background[1].replace("dari foto yang kami kumpulkan sendiri", "dari gambar dataset historis")
         start = background[2].index("Sebanyak ")
         end = background[2].index("Data dibagi per buah")
         background[2] = (background[2][:start] + f"Dataset berisi {photos} foto dari {fruits} buah dalam tiga kondisi. "
-                         f"Menurut pernyataan {owner}, foto diambil sendiri dengan HP lalu diolah dengan ChatGPT. "
+                         f"Menurut pernyataan {owner}, foto sumber diambil dengan iPhone lalu diolah dengan AI. "
+                         "Berkas asli dan rincian pengolahan belum tersedia untuk verifikasi. "
                          + background[2][end:])
         background[3] += " Karena foto sudah diolah, angka itu belum tentu berlaku pada foto kamera yang tidak diolah."
     words = len(" ".join(background).split())
@@ -491,7 +496,7 @@ def sections(facts, report, identity, figures):
                      f"{q['edge_variance']:.5f}".replace(".", ","), pct(q["tomato_color_fraction"])]
                     for c, q in report["quality_by_class_development"].items()]
     collection = (
-        f"Kami memotret sendiri seluruh data dengan {', '.join(capture['devices'])} pada {capture['first_date']} sampai "
+        f"Data primer kami berasal dari pemotretan tim dengan {', '.join(capture['devices'])} pada {capture['first_date']} sampai "
         f"{capture['last_date']} ({capture['days']} hari pemotretan). Setiap buah diberi ID. Untuk setiap kondisi buah "
         "diambil empat foto, yaitu satu foto kartu identitas yang tidak dipakai model dan tiga foto dari samping, atas, "
         f"serta posisi diputar. Arsip berisi {capture['camera_files']} berkas asli dan {photos} foto di antaranya "
@@ -559,7 +564,8 @@ def sections(facts, report, identity, figures):
                   "cross-validation, sedangkan test menjadi data uji."),
             ("table", ["Kelas", "Train", "Val", "Test", "Total"], count_rows),
             ("img", figures / "distribusi.png", "Distribusi foto per kelas dan bagian data."),
-            ("img", figures / "contoh.png", "Contoh foto data latih."),
+            ("img", figures / "contoh.png", "Contoh gambar dari data latih historis." if facts["attested"]
+             else "Contoh foto data latih."),
             ("p", "5. EDA mutu foto. Tabel berikut berisi rata-rata per kelas dari buah di luar data uji."),
             ("table", ["Kelas", "Kecerahan", "Kontras", "Ketajaman", "Warna tomat"], quality_rows),
             ("img", figures / "kualitas.png", "Sebaran kecerahan, kontras, dan ketajaman per kelas."),
@@ -636,11 +642,11 @@ def sections(facts, report, identity, figures):
         owner = identity.get("pemotret") or "pemilik dataset"
         alike = facts["similarity"]
         data = content["Data Acquisition"]
-        data[0] = ("p", f"1. Pengumpulan data. Menurut pernyataan {owner}, foto tomat diambil sendiri dengan HP, lalu "
-                        "dipoles dengan ChatGPT. Berkas asli kamera dan metadata EXIF tidak tersedia, sehingga perangkat, "
-                        "tanggal pemotretan, dan jenis perubahannya tidak dapat diverifikasi (status: Personal Photo, "
-                        f"AI-Processed, Owner-Attested). Dataset berisi {photos} foto dari {fruits} buah, dengan tiga "
-                        "kondisi per buah.")
+        data[0] = ("p", f"1. Pengumpulan data. Menurut pernyataan {owner}, foto sumber diambil dengan iPhone. "
+                        "Berkas asli kamera dan metadata EXIF tidak tersedia, sehingga perangkat, tanggal "
+                        "pemotretan, dan riwayat gambar belum dapat diverifikasi. "
+                        f"Dataset berisi {photos} gambar dalam {fruits} grup dengan tiga kondisi per grup. "
+                        "Dokumentasi primer masih perlu dilengkapi.")
         data[1] = ("p", "2. Kurasi dan label. Setiap foto memiliki satu label dengan kriteria segar (kulit kencang dan "
                         "utuh), tidak segar (keriput atau layu jelas tanpa pembusukan), dan busuk (lesi pembusukan atau "
                         "jamur yang jelas). Label mengikuti susunan berkas dataset dan disetujui pemilik, belum diperiksa "
@@ -670,7 +676,7 @@ def sections(facts, report, identity, figures):
             "p", "Untuk pengembangan berikutnya, kami menyarankan menguji model pada foto kamera yang tidak diolah, "
                  "menambah variasi lokasi dan varietas, mengukur kesepakatan antar penilai, serta mencoba transfer "
                  "learning sebagai studi terpisah.")
-        content["AI Tools used"] = [("bullets", [PHOTO_TOOL, *identity["ai_tools"]])]
+        content["AI Tools used"] = [("bullets", [PHOTO_HISTORY_NOTE, *identity["ai_tools"]])]
     return content
 
 
@@ -883,9 +889,14 @@ def build_notebook(facts, dataset_zip, target, banner=None):
     literal = lambda value: json.dumps(value)   # angka dan teks saja, sah sebagai literal Python
     wrapped = lambda value: pformat(value, width=100, compact=True, sort_dicts=False)   # sel tidak melebar
     requirements = (ROOT_DIR / "requirements.txt").read_text(encoding="utf-8").strip()
+    provenance = (
+        "**Eksperimen historis.** Menurut pemilik, foto sumber "
+        "diambil dengan iPhone. Berkas kamera tidak tersedia dan bukti data primer perlu dilengkapi.\n\n"
+        if facts["attested"] else ""
+    )
 
     cells = [
-        md("# Tomato Vision: klasifikasi kesegaran tomat\n\n" + (f"**{banner}**\n\n" if banner else "") +
+        md("# Tomato Vision: klasifikasi kesegaran tomat\n\n" + (f"**{banner}**\n\n" if banner else "") + provenance +
            f"Letakkan `{dataset_zip.name}` di folder yang sama dengan notebook ini, lalu jalankan semua sel.\n\n"
            f"Dependensi:\n```\n{requirements}\n```"),
         code("import hashlib, io, json, math, zipfile\nfrom dataclasses import asdict, dataclass\n"
@@ -1026,6 +1037,8 @@ def assemble(study, output=OUTPUT, identity=IDENTITY, template=TEMPLATE, notes=N
     identity = load_identity(identity, rehearsal)
     files = file_names(identity)
     facts = collect(study, rehearsal)
+    if facts["attested"] and output.resolve().is_relative_to(SUBMISSION):
+        raise ValueError("Eksperimen historis memakai folder peninjauan di luar submission/")
     staging = output.with_name(output.name + ".sedang_disusun")
     if staging.exists():
         shutil.rmtree(staging)   # hanya sisa penyusunan gagal sebelumnya
@@ -1045,7 +1058,9 @@ def assemble(study, output=OUTPUT, identity=IDENTITY, template=TEMPLATE, notes=N
     slides = build_slides(facts, report, content, identity, figures, staging / files["slides"], banner)
     pdf = convert_pdf(staging / files["docx"])
     atomic_json(staging / "status.json", dict(
-        dibuat=datetime.now().astimezone().isoformat(timespec="seconds"), research_data=not rehearsal,
+        dibuat=datetime.now().astimezone().isoformat(timespec="seconds"),
+        research_data=not (rehearsal or facts["attested"]),
+        data_status=ATTESTED if facts["attested"] else "latihan" if rehearsal else "original_camera_verified",
         berkas=files, studi=facts["study"].name, selected=facts["name"],
         dataset_fingerprint=facts["meta"]["fingerprint"], slides=slides, peringatan=report["warnings"]))
     previous = backup(output)
@@ -1061,7 +1076,7 @@ def package(output=OUTPUT, target=None):
     files = status["berkas"]
     target = resolve_path(target) if target else SUBMISSION if status["research_data"] else output / "paket"
     if not status["research_data"] and target.resolve().is_relative_to(SUBMISSION):
-        raise ValueError("Hasil latihan tidak boleh ditulis ke folder submission/")
+        raise ValueError("Paket latihan atau historis memakai folder peninjauan di luar submission/")
     document, pdf = output / files["docx"], output / files["pdf"]
     needed = [output / files[k] for k in ("slides", "notebook", "pdf", "dataset")]
     problems = [f"tidak ada: {p.name}" for p in [document, *needed] if not p.is_file()]
@@ -1078,6 +1093,8 @@ def package(output=OUTPUT, target=None):
         if slides_pdf.read_bytes()[:5] != b"%PDF-" or slides_pdf.stat().st_mtime < (output / files["slides"]).stat().st_mtime:
             raise ValueError(f"{slides_pdf.name} rusak atau lebih lama daripada PPT; ekspor ulang dari PowerPoint")
         needed.insert(1, slides_pdf)
+    if (output / "README.md").is_file():
+        needed.append(output / "README.md")
     notebook = nbformat.read(output / files["notebook"], as_version=4)
     nbformat.validate(notebook)
     code = [c for c in notebook.cells if c.cell_type == "code"]

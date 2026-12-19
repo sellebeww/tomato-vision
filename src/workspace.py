@@ -9,12 +9,14 @@ from src.config import CLASS_NAMES, DATA_DIR, RAW_DATA_DIR
 from src.manifest import (LABEL_COLUMNS, init_labels, validate_annotation_rows, enrich,
                           group_near_duplicates, apply_session_groups, split_with_existing_holdout)
 from src.dataset_split import validate_splits
+from src.provenance import annotate
 
 def annotation_snapshot():
     path=DATA_DIR/'annotations.csv'
     raw=path.read_bytes()
+    frame=annotate(pd.read_csv(io.BytesIO(raw),keep_default_na=False), root=DATA_DIR.parent)
     return {'revision':hashlib.sha256(raw).hexdigest(),
-            'rows':pd.read_csv(io.BytesIO(raw),keep_default_na=False).to_dict('records')}
+            'rows':frame.to_dict('records')}
 
 def save_annotations(rows, revision):
     current=annotation_snapshot()
@@ -78,7 +80,7 @@ def dataset_readiness():
     warnings=[]
     preview=None
     if len(approved)==0:
-        blockers.append('Belum ada label foto sendiri yang dikonfirmasi.')
+        blockers.append('Belum ada label gambar yang dikonfirmasi.')
     for name in CLASS_NAMES:
         if groups[name]<3:
             blockers.append(f'{name.replace("_"," ")}: perlu minimal 3 kelompok buah berbeda; sekarang {groups[name]}.')
@@ -98,6 +100,7 @@ def dataset_readiness():
         blockers.append(str(error))
     if len(approved)<300:
         warnings.append('Foto terkonfirmasi masih sedikit. Jumlah minimum teknis bukan jaminan generalisasi.')
+    warnings.append('Persetujuan label terpisah dari verifikasi asal. Bukti akuisisi primer iPhone diperiksa melalui alur kamera K2.')
     warnings.append('ID buah harus sesuai buah fisik. Aplikasi tidak dapat memverifikasi identitas hanya dari nama file.')
     return {'own_images':len(frame),'approved':len(approved),'unreviewed':len(frame)-len(approved),
             'class_counts':counts,'groups_per_class':groups,'split_preview':preview,

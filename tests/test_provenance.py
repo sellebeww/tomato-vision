@@ -29,13 +29,13 @@ class ProvenanceTest(unittest.TestCase):
             photo.parent.mkdir(parents=True)
             photo.write_bytes(b"a")
             row = dict(id="a", sha256=hashlib.sha256(b"a").hexdigest(),
-                       status_provenance="personal_ai_processed_owner_attested", bukti_kamera="tidak_ada",
+                       status_provenance="historical_owner_attested", bukti_kamera="tidak_ada",
                        file="utama/a.jpg", asal="x")
             self.write(root, [row])
             self.assertEqual(check(root)[0], [])
             frame = annotate(pd.DataFrame({"sha256": [row["sha256"], "tidak-tercatat"]}), root)
             self.assertEqual(list(frame.provenance_status),
-                             ["personal_ai_processed_owner_attested", "unknown_unverified"])
+                             ["historical_owner_attested", "unknown_unverified"])
 
             self.write(root, [dict(row, status_provenance="original_camera_verified")])
             self.assertIn("tanpa bukti kamera", check(root)[0][0])

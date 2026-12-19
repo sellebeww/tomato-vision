@@ -5,8 +5,7 @@ BatchNorm directly after a convolution is folded into it. Every export is checke
 refused when the maximum absolute probability difference exceeds MAX_PARITY_ERROR.
 
   python -m src.export_web --study own_v2            # models + report for the selected own_v2 study
-  python -m src.export_web --study own_v1            # legacy single-split study
-  python -m src.export_web ... --no-examples         # publish without example photos
+  python -m src.export_web --study own_v4_ref22      # historical single-split study
 
 Besides the web bundle this writes site/model_info.json (numbers shown in the demo's "Tentang demo ini" box and
 quoted by README/report; never typed by hand) and copies the SELECTED Keras model to models/release/<id>/ so that
@@ -39,7 +38,8 @@ IDENTITY_LAYERS = {"Dropout", "SpatialDropout2D", "GaussianNoise", "GaussianDrop
 AUGMENTATION_LAYERS = {"InputLayer", "RandomFlip", "RandomRotation", "RandomTranslation", "RandomZoom",
                        "RandomContrast", "RandomBrightness"}
 SUPPORTED_LAYERS = sorted({"InputLayer", "Conv2D", "SeparableConv2D", "BatchNormalization", "GroupNormalization",
-                           "ReLU", "Activation(relu|linear|softmax)", "Add", "MaxPooling2D", "GlobalAveragePooling2D",
+                           "ReLU", "Activation(relu|linear|softmax)", "Add", "MaxPooling2D", "GlobalAveragePooling2D", "DepthwiseConv2D",
+                           "ZeroPadding2D", "Rescaling",
                            "Dense(relu|linear|softmax)", "Sequential(augmentation only)"} | IDENTITY_LAYERS)
 
 
@@ -105,6 +105,16 @@ def export_graph(model):
                 alias[name] = inputs[0]
                 continue
             node = {"name": name, "op": "relu", "max": None} if cfg["activation"] == "relu" else {"name": name, "op": "softmax"}
+        elif kind == "Rescaling":
+            node = {"name": name, "op": "rescale", "factor": float(cfg["scale"]), "offset": float(cfg["offset"])}
+        elif kind == "ZeroPadding2D":
+            (top, bottom), (left, right) = cfg["padding"]
+            node = {"name": name, "op": "pad", "top": int(top), "bottom": int(bottom), "left": int(left), "right": int(right)}
+        elif kind == "DepthwiseConv2D":
+            weights = layer.get_weights()
+            node = {"name": name, "op": "dwconv", "k": int(cfg["kernel_size"][0]), "stride": int(cfg["strides"][0]),
+                    "padding": cfg["padding"], "act": "linear", "cin": int(weights[0].shape[2]),
+                    "dw": push(weights[0][:, :, :, 0]), "b": push(weights[1]) if cfg["use_bias"] else None}
         elif kind in ("Conv2D", "SeparableConv2D"):
             weights = layer.get_weights()
             node = {"name": name, "op": "conv" if kind == "Conv2D" else "sepconv", "k": int(cfg["kernel_size"][0]),
@@ -120,10 +130,12 @@ def export_graph(model):
             scale = gamma / np.sqrt(var + layer.epsilon)
             shift = beta - mean * scale
             source = by_name.get(inputs[0])
-            if source and source["op"] == "conv" and source["act"] == "linear" and consumers.get(source["name"], 0) == 1:
-                kernel = arrays[source["w"]].reshape(source["k"], source["k"], source["cin"], source["cout"])
-                arrays[source["w"]] = (kernel * scale).ravel()
-                bias = arrays[source["b"]] if source["b"] is not None else np.zeros(source["cout"])
+            if source and source["op"] in ("conv", "dwconv") and source["act"] == "linear" and consumers.get(source["name"], 0) == 1:
+                depthwise = source["op"] == "dwconv"
+                key, cout = ("dw", source["cin"]) if depthwise else ("w", source["cout"])
+                shape = (source["k"], source["k"], cout) if depthwise else (source["k"], source["k"], source["cin"], cout)
+                arrays[source[key]] = (arrays[source[key]].reshape(shape) * scale).ravel()
+                bias = arrays[source["b"]] if source["b"] is not None else np.zeros(cout)
                 if source["b"] is None:
                     source["b"] = push(bias)
                 arrays[source["b"]] = bias * scale + shift
@@ -175,6 +187,14 @@ def _supported(item, layers):
         return not cfg.get("negative_slope") and not cfg.get("threshold")
     if kind == "Activation":
         return cfg["activation"] in ("relu", "linear", "softmax")
+    if kind == "Rescaling":
+        return True
+    if kind == "ZeroPadding2D":
+        return all(len(p) == 2 for p in cfg["padding"])
+    if kind == "DepthwiseConv2D":
+        return (cfg["kernel_size"][0] == cfg["kernel_size"][1] and cfg["strides"][0] == cfg["strides"][1]
+                and tuple(cfg.get("dilation_rate", (1, 1))) == (1, 1) and cfg["padding"] in ("same", "valid")
+                and cfg["activation"] == "linear" and cfg.get("depth_multiplier", 1) == 1)
     if kind in ("Conv2D", "SeparableConv2D"):
         square = cfg["kernel_size"][0] == cfg["kernel_size"][1] and cfg["strides"][0] == cfg["strides"][1]
         plain = tuple(cfg.get("dilation_rate", (1, 1))) == (1, 1) and cfg.get("groups", 1) in (1, None)
@@ -221,6 +241,17 @@ def forward_graph(nodes, flat, x, output):
             y = np.maximum(a, 0) if node["max"] is None else np.clip(a, 0, node["max"])
         elif op == "softmax":
             e = np.exp(a - a.max(axis=-1, keepdims=True)); y = e / e.sum(axis=-1, keepdims=True)
+        elif op == "rescale":
+            y = a * node["factor"] + node["offset"]
+        elif op == "pad":
+            y = np.pad(a, ((0, 0), (node["top"], node["bottom"]), (node["left"], node["right"]), (0, 0)))
+        elif op == "dwconv":
+            k, cin = node["k"], node["cin"]
+            windows, _, _ = _windows(a, k, node["stride"], node["padding"])
+            depth = get(node["dw"], k * k * cin).reshape(k, k, cin)
+            y = sum(win * depth[ky, kx] for ky, kx, win in windows)
+            if node["b"] is not None:
+                y = y + get(node["b"], cin)
         elif op in ("conv", "sepconv"):
             k, cin, cout = node["k"], node["cin"], node["cout"]
             windows, oh, ow = _windows(a, k, node["stride"], node["padding"])
@@ -261,8 +292,9 @@ def forward_graph(nodes, flat, x, output):
 
 def verify_against_keras(model, nodes, flat, output, images):
     rng = np.random.default_rng(0)
-    batch = np.concatenate([np.stack(images), rng.random((4, 128, 128, 3))]).astype("float32") if images else \
-        rng.random((8, 128, 128, 3)).astype("float32")
+    size = model.input_shape[1]
+    batch = np.concatenate([np.stack(images), rng.random((4, size, size, 3))]).astype("float32") if images else \
+        rng.random((8, size, size, 3)).astype("float32")
     expected = model(batch, training=False).numpy()
     error = float(np.abs(expected - forward_graph(nodes, flat, batch, output)).max())
     if error > MAX_PARITY_ERROR:
@@ -312,6 +344,7 @@ def write_fixture(run, path, photos):
     photos: non-test photos of the exported study; downscaled copies of them end up in the fixture file."""
     from src.predict import Predictor
     predictor = Predictor(run)
+    size = predictor.model.input_shape[1]
     sources = sorted(Path(p) for p in photos)
     sizes = [(150, 200), (200, 150), (128, 128), (100, 100), (64, 48), (40, 160), (200, 100), (129, 127), (256, 256), (90, 150)]
     cases = []
@@ -320,7 +353,7 @@ def write_fixture(run, path, photos):
         buffer = io.BytesIO()
         Image.fromarray(array).save(buffer, format="PNG")
         buffer.seek(0); expected = predictor.predict(buffer)
-        buffer.seek(0); x = load_image(buffer, 128)
+        buffer.seek(0); x = load_image(buffer, size)
         views = np.stack([x, x[:, ::-1, :], np.clip(x * .9, 0, 1), np.clip(x * 1.1, 0, 1)])
         raw = predictor.model(views, training=False).numpy()
         cases.append({"name": name, "width": int(array.shape[1]), "height": int(array.shape[0]),
@@ -447,13 +480,21 @@ def remove_legacy_bundle(site):
             image.unlink()
 
 
-def build_v2(site, examples_enabled=True, release_dir=RELEASE_DIR, study=STUDY_DIR, fixture_dir=FIXTURE_DIR):
+def build_v2(site, examples_enabled=False, release_dir=RELEASE_DIR, study=STUDY_DIR, fixture_dir=FIXTURE_DIR):
     study = Path(study)
     selection = json.loads((study / "selection.json").read_text())
     summary = {r["name"]: r for r in json.loads((study / "cv_summary.json").read_text())["configs"] if r["complete"]}
     test = json.loads((study / "test_evaluation.json").read_text())
     protocol = json.loads((study / "protocol.json").read_text())
     frame = pd.read_csv(study / "frame.csv")
+    if examples_enabled:
+        from scripts.ingest_kamera import verify_research
+        if not (protocol.get("research_data") and protocol.get("archive") and protocol.get("bundle")):
+            raise ValueError("Galeri memerlukan studi dengan arsip kamera iPhone dan turunan terverifikasi.")
+        verified, _ = verify_research(protocol["bundle"], protocol["archive"])
+        if set(zip(frame.filepath, frame.sha256, frame.label)) != set(
+                zip(verified.filepath, verified.sha256, verified.label)):
+            raise ValueError("Foto studi berbeda dari bundle kamera.")
     test_rows = frame[frame.role == "test"].sort_values("file")
     examples = write_examples([{"filepath": r.filepath, "label": r.label, "split": "test (terkunci)"}
                                for r in test_rows.itertuples()], site / "examples") if examples_enabled else []
@@ -479,7 +520,7 @@ def build_v2(site, examples_enabled=True, release_dir=RELEASE_DIR, study=STUDY_D
         write_release_manifest(release_dir, selection["selected"], [m["id"] for m in models if m.get("keras_release_file")])
     write_model_info(site, models, selection["selected"])
     rows = [summary[n] for n in summary]
-    report = {"title": "Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol",
+    report = {"title": "Tomato Vision: Perbandingan Model Klasifikasi Kesegaran Tomat (Segar, Tidak Segar, Busuk) dari Fitur Klasik, CNN dari Nol, dan Transfer Learning",
               "study": "own_v2", "protocol": {k: protocol[k] for k in ("grouping", "locked_test_sessions", "folds", "seeds",
                                                                      "selection_rule", "known_bias", "amendments")},
               "selection": selection, "cv": rows, "test": test,
@@ -513,7 +554,7 @@ def build_v2(site, examples_enabled=True, release_dir=RELEASE_DIR, study=STUDY_D
 
 
 SINGLE_SPLIT_STUDY_DIR = ROOT_DIR / "outputs" / "experiments" / "own_v4_ref22"
-REPORT_TITLE = "Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol"
+REPORT_TITLE = "Tomato Vision: Perbandingan Model Klasifikasi Kesegaran Tomat (Segar, Tidak Segar, Busuk) dari Fitur Klasik, CNN dari Nol, dan Transfer Learning"
 METRIC_KEYS = ("accuracy", "macro_f1", "loss", "expected_calibration_error", "report", "confusion_matrix", "n_images")
 
 
@@ -528,20 +569,19 @@ def _legacy_own_v1():
                     "jadi angka 100% own_v1 tidak sebanding dan kemungkinan terlalu optimistis."}
 
 
-def build_single_split(site, examples_enabled=True, release_dir=RELEASE_DIR, study=SINGLE_SPLIT_STUDY_DIR):
+def build_single_split(site, examples_enabled=False, release_dir=RELEASE_DIR, study=SINGLE_SPLIT_STUDY_DIR):
     """Single train/validation/test split study (own_v3, own_v4_ref22): selection.json lists the candidates.
 
-    The locked test split is never evaluated here; example photos and the parity check use validation photos only."""
+    The locked test split is never evaluated here; parity uses validation photos only."""
+    if examples_enabled:
+        raise ValueError("Galeri tidak tersedia untuk studi historis tanpa arsip kamera terverifikasi.")
     study = Path(study)
     selection = json.loads((study / "selection.json").read_text())
     selected = Path(selection["selected"]).name
     candidates = sorted(selection["candidates"], key=lambda c: c["name"] != selected)
     manifest = pd.read_csv(resolve_path(candidates[0]["run"]) / "dataset" / "manifest.csv")
     val_rows = manifest[manifest.split == "val"].sort_values(["label_idx", "filepath"])
-    examples = write_examples([{"filepath": r.filepath, "label": r.label, "split": f"validation ({r.session_id})"}
-                               for r in val_rows.itertuples()], site / "examples") if examples_enabled else []
-    if not examples_enabled:
-        shutil.rmtree(site / "examples", ignore_errors=True)
+    shutil.rmtree(site / "examples", ignore_errors=True)
     check = [load_image(resolve_path(p), 128) for p in val_rows.filepath]
     remove_legacy_bundle(site)
     out = site / "data" / "models"
@@ -589,7 +629,7 @@ def build_single_split(site, examples_enabled=True, release_dir=RELEASE_DIR, stu
                           "split_sessions": {s: sorted(manifest[manifest.split == s].session_id.unique().tolist()) for s in ("train", "val", "test")},
                           "sources": {s: int(n) for s, n in manifest.source.value_counts().items()},
                           "fingerprint": json.loads((resolve_path(candidates[0]["run"]) / "dataset" / "dataset.json").read_text()).get("fingerprint")},
-              "examples": examples}
+              "examples": []}
     legacy = _legacy_own_v1()
     if legacy:
         report["legacy_own_v1"] = legacy
@@ -600,7 +640,7 @@ def build_single_split(site, examples_enabled=True, release_dir=RELEASE_DIR, stu
     return models, fixtures
 
 
-def run_export(site=SITE_DIR, examples=True, fixtures=True, release_dir=RELEASE_DIR, study=STUDY_DIR, fixture_dir=FIXTURE_DIR):
+def run_export(site=SITE_DIR, examples=False, fixtures=True, release_dir=RELEASE_DIR, study=STUDY_DIR, fixture_dir=FIXTURE_DIR):
     """Full export: web bundle, report, model_info.json, Keras release copy and parity fixtures."""
     site, fixture_dir = Path(site), Path(fixture_dir)
     (site / "img").mkdir(parents=True, exist_ok=True)
@@ -608,8 +648,6 @@ def run_export(site=SITE_DIR, examples=True, fixtures=True, release_dir=RELEASE_
     if (Path(study) / "cv_summary.json").exists():
         models, cases = build_v2(site, examples, release_dir, study, fixture_dir)
     else:
-        for old in (site / "img").glob("learning_curve_*.png"):
-            old.unlink()
         models, cases = build_single_split(site, examples, release_dir, study)
         cases = [(run, fixture_dir / path.name, photos) for run, path, photos in cases]
     for model in models:
@@ -630,13 +668,17 @@ def main():
     parser.add_argument("--study", choices=["own_v2", "own_v4_ref22"], default="own_v4_ref22",
                         help="own_v2: session CV study (needs cv_summary.json); own_v4_ref22: single split, validation only")
     parser.add_argument("--site", default=str(SITE_DIR))
-    parser.add_argument("--no-examples", action="store_true", help="Publish without example photos")
+    gallery = parser.add_mutually_exclusive_group()
+    gallery.add_argument("--no-examples", dest="examples", action="store_false", default=False,
+                         help="Publish without example photos (default)")
+    gallery.add_argument("--with-examples", dest="examples", action="store_true",
+                         help="Publish examples from a camera-verified study")
     parser.add_argument("--no-fixture", action="store_true")
     parser.add_argument("--release-dir", default=str(RELEASE_DIR), help="Where the selected Keras model is copied for src.predict")
     parser.add_argument("--no-release", action="store_true", help="Do not copy the Keras model")
     args = parser.parse_args()
     study = ROOT_DIR / "outputs" / "experiments" / args.study
-    run_export(args.site, not args.no_examples, not args.no_fixture, None if args.no_release else Path(args.release_dir), study)
+    run_export(args.site, args.examples, not args.no_fixture, None if args.no_release else Path(args.release_dir), study)
 
 
 if __name__ == "__main__":

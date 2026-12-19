@@ -1,0 +1,1238 @@
+{
+  "format": "tomato-vision-graph/2",
+  "id": "mobilenet_v2_lr",
+  "classes": [
+    "segar",
+    "tidak_segar",
+    "busuk"
+  ],
+  "input_size": 224,
+  "nodes": [
+    {
+      "name": "rgb_0_to_1",
+      "op": "input",
+      "inputs": []
+    },
+    {
+      "name": "ke_minus1_1",
+      "op": "rescale",
+      "factor": 2.0,
+      "offset": -1.0,
+      "inputs": [
+        "rgb_0_to_1"
+      ]
+    },
+    {
+      "name": "Conv1",
+      "op": "conv",
+      "k": 3,
+      "stride": 2,
+      "padding": "same",
+      "act": "linear",
+      "cin": 3,
+      "cout": 32,
+      "w": 0,
+      "b": 864,
+      "inputs": [
+        "ke_minus1_1"
+      ]
+    },
+    {
+      "name": "Conv1_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "Conv1"
+      ]
+    },
+    {
+      "name": "expanded_conv_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 32,
+      "dw": 896,
+      "b": 1184,
+      "inputs": [
+        "Conv1_relu"
+      ]
+    },
+    {
+      "name": "expanded_conv_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "expanded_conv_depthwise"
+      ]
+    },
+    {
+      "name": "expanded_conv_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 32,
+      "cout": 16,
+      "w": 1216,
+      "b": 1728,
+      "inputs": [
+        "expanded_conv_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_1_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 16,
+      "cout": 96,
+      "w": 1744,
+      "b": 3280,
+      "inputs": [
+        "expanded_conv_project"
+      ]
+    },
+    {
+      "name": "block_1_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_1_expand"
+      ]
+    },
+    {
+      "name": "block_1_pad",
+      "op": "pad",
+      "top": 0,
+      "bottom": 1,
+      "left": 0,
+      "right": 1,
+      "inputs": [
+        "block_1_expand_relu"
+      ]
+    },
+    {
+      "name": "block_1_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 2,
+      "padding": "valid",
+      "act": "linear",
+      "cin": 96,
+      "dw": 3376,
+      "b": 4240,
+      "inputs": [
+        "block_1_pad"
+      ]
+    },
+    {
+      "name": "block_1_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_1_depthwise"
+      ]
+    },
+    {
+      "name": "block_1_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 96,
+      "cout": 24,
+      "w": 4336,
+      "b": 6640,
+      "inputs": [
+        "block_1_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_2_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 24,
+      "cout": 144,
+      "w": 6664,
+      "b": 10120,
+      "inputs": [
+        "block_1_project"
+      ]
+    },
+    {
+      "name": "block_2_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_2_expand"
+      ]
+    },
+    {
+      "name": "block_2_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 144,
+      "dw": 10264,
+      "b": 11560,
+      "inputs": [
+        "block_2_expand_relu"
+      ]
+    },
+    {
+      "name": "block_2_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_2_depthwise"
+      ]
+    },
+    {
+      "name": "block_2_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 144,
+      "cout": 24,
+      "w": 11704,
+      "b": 15160,
+      "inputs": [
+        "block_2_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_2_add",
+      "op": "add",
+      "inputs": [
+        "block_1_project",
+        "block_2_project"
+      ]
+    },
+    {
+      "name": "block_3_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 24,
+      "cout": 144,
+      "w": 15184,
+      "b": 18640,
+      "inputs": [
+        "block_2_add"
+      ]
+    },
+    {
+      "name": "block_3_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_3_expand"
+      ]
+    },
+    {
+      "name": "block_3_pad",
+      "op": "pad",
+      "top": 0,
+      "bottom": 1,
+      "left": 0,
+      "right": 1,
+      "inputs": [
+        "block_3_expand_relu"
+      ]
+    },
+    {
+      "name": "block_3_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 2,
+      "padding": "valid",
+      "act": "linear",
+      "cin": 144,
+      "dw": 18784,
+      "b": 20080,
+      "inputs": [
+        "block_3_pad"
+      ]
+    },
+    {
+      "name": "block_3_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_3_depthwise"
+      ]
+    },
+    {
+      "name": "block_3_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 144,
+      "cout": 32,
+      "w": 20224,
+      "b": 24832,
+      "inputs": [
+        "block_3_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_4_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 32,
+      "cout": 192,
+      "w": 24864,
+      "b": 31008,
+      "inputs": [
+        "block_3_project"
+      ]
+    },
+    {
+      "name": "block_4_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_4_expand"
+      ]
+    },
+    {
+      "name": "block_4_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 192,
+      "dw": 31200,
+      "b": 32928,
+      "inputs": [
+        "block_4_expand_relu"
+      ]
+    },
+    {
+      "name": "block_4_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_4_depthwise"
+      ]
+    },
+    {
+      "name": "block_4_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 192,
+      "cout": 32,
+      "w": 33120,
+      "b": 39264,
+      "inputs": [
+        "block_4_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_4_add",
+      "op": "add",
+      "inputs": [
+        "block_3_project",
+        "block_4_project"
+      ]
+    },
+    {
+      "name": "block_5_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 32,
+      "cout": 192,
+      "w": 39296,
+      "b": 45440,
+      "inputs": [
+        "block_4_add"
+      ]
+    },
+    {
+      "name": "block_5_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_5_expand"
+      ]
+    },
+    {
+      "name": "block_5_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 192,
+      "dw": 45632,
+      "b": 47360,
+      "inputs": [
+        "block_5_expand_relu"
+      ]
+    },
+    {
+      "name": "block_5_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_5_depthwise"
+      ]
+    },
+    {
+      "name": "block_5_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 192,
+      "cout": 32,
+      "w": 47552,
+      "b": 53696,
+      "inputs": [
+        "block_5_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_5_add",
+      "op": "add",
+      "inputs": [
+        "block_4_add",
+        "block_5_project"
+      ]
+    },
+    {
+      "name": "block_6_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 32,
+      "cout": 192,
+      "w": 53728,
+      "b": 59872,
+      "inputs": [
+        "block_5_add"
+      ]
+    },
+    {
+      "name": "block_6_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_6_expand"
+      ]
+    },
+    {
+      "name": "block_6_pad",
+      "op": "pad",
+      "top": 0,
+      "bottom": 1,
+      "left": 0,
+      "right": 1,
+      "inputs": [
+        "block_6_expand_relu"
+      ]
+    },
+    {
+      "name": "block_6_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 2,
+      "padding": "valid",
+      "act": "linear",
+      "cin": 192,
+      "dw": 60064,
+      "b": 61792,
+      "inputs": [
+        "block_6_pad"
+      ]
+    },
+    {
+      "name": "block_6_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_6_depthwise"
+      ]
+    },
+    {
+      "name": "block_6_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 192,
+      "cout": 64,
+      "w": 61984,
+      "b": 74272,
+      "inputs": [
+        "block_6_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_7_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 64,
+      "cout": 384,
+      "w": 74336,
+      "b": 98912,
+      "inputs": [
+        "block_6_project"
+      ]
+    },
+    {
+      "name": "block_7_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_7_expand"
+      ]
+    },
+    {
+      "name": "block_7_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 384,
+      "dw": 99296,
+      "b": 102752,
+      "inputs": [
+        "block_7_expand_relu"
+      ]
+    },
+    {
+      "name": "block_7_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_7_depthwise"
+      ]
+    },
+    {
+      "name": "block_7_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 384,
+      "cout": 64,
+      "w": 103136,
+      "b": 127712,
+      "inputs": [
+        "block_7_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_7_add",
+      "op": "add",
+      "inputs": [
+        "block_6_project",
+        "block_7_project"
+      ]
+    },
+    {
+      "name": "block_8_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 64,
+      "cout": 384,
+      "w": 127776,
+      "b": 152352,
+      "inputs": [
+        "block_7_add"
+      ]
+    },
+    {
+      "name": "block_8_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_8_expand"
+      ]
+    },
+    {
+      "name": "block_8_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 384,
+      "dw": 152736,
+      "b": 156192,
+      "inputs": [
+        "block_8_expand_relu"
+      ]
+    },
+    {
+      "name": "block_8_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_8_depthwise"
+      ]
+    },
+    {
+      "name": "block_8_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 384,
+      "cout": 64,
+      "w": 156576,
+      "b": 181152,
+      "inputs": [
+        "block_8_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_8_add",
+      "op": "add",
+      "inputs": [
+        "block_7_add",
+        "block_8_project"
+      ]
+    },
+    {
+      "name": "block_9_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 64,
+      "cout": 384,
+      "w": 181216,
+      "b": 205792,
+      "inputs": [
+        "block_8_add"
+      ]
+    },
+    {
+      "name": "block_9_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_9_expand"
+      ]
+    },
+    {
+      "name": "block_9_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 384,
+      "dw": 206176,
+      "b": 209632,
+      "inputs": [
+        "block_9_expand_relu"
+      ]
+    },
+    {
+      "name": "block_9_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_9_depthwise"
+      ]
+    },
+    {
+      "name": "block_9_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 384,
+      "cout": 64,
+      "w": 210016,
+      "b": 234592,
+      "inputs": [
+        "block_9_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_9_add",
+      "op": "add",
+      "inputs": [
+        "block_8_add",
+        "block_9_project"
+      ]
+    },
+    {
+      "name": "block_10_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 64,
+      "cout": 384,
+      "w": 234656,
+      "b": 259232,
+      "inputs": [
+        "block_9_add"
+      ]
+    },
+    {
+      "name": "block_10_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_10_expand"
+      ]
+    },
+    {
+      "name": "block_10_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 384,
+      "dw": 259616,
+      "b": 263072,
+      "inputs": [
+        "block_10_expand_relu"
+      ]
+    },
+    {
+      "name": "block_10_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_10_depthwise"
+      ]
+    },
+    {
+      "name": "block_10_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 384,
+      "cout": 96,
+      "w": 263456,
+      "b": 300320,
+      "inputs": [
+        "block_10_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_11_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 96,
+      "cout": 576,
+      "w": 300416,
+      "b": 355712,
+      "inputs": [
+        "block_10_project"
+      ]
+    },
+    {
+      "name": "block_11_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_11_expand"
+      ]
+    },
+    {
+      "name": "block_11_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 576,
+      "dw": 356288,
+      "b": 361472,
+      "inputs": [
+        "block_11_expand_relu"
+      ]
+    },
+    {
+      "name": "block_11_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_11_depthwise"
+      ]
+    },
+    {
+      "name": "block_11_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 576,
+      "cout": 96,
+      "w": 362048,
+      "b": 417344,
+      "inputs": [
+        "block_11_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_11_add",
+      "op": "add",
+      "inputs": [
+        "block_10_project",
+        "block_11_project"
+      ]
+    },
+    {
+      "name": "block_12_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 96,
+      "cout": 576,
+      "w": 417440,
+      "b": 472736,
+      "inputs": [
+        "block_11_add"
+      ]
+    },
+    {
+      "name": "block_12_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_12_expand"
+      ]
+    },
+    {
+      "name": "block_12_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 576,
+      "dw": 473312,
+      "b": 478496,
+      "inputs": [
+        "block_12_expand_relu"
+      ]
+    },
+    {
+      "name": "block_12_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_12_depthwise"
+      ]
+    },
+    {
+      "name": "block_12_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 576,
+      "cout": 96,
+      "w": 479072,
+      "b": 534368,
+      "inputs": [
+        "block_12_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_12_add",
+      "op": "add",
+      "inputs": [
+        "block_11_add",
+        "block_12_project"
+      ]
+    },
+    {
+      "name": "block_13_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 96,
+      "cout": 576,
+      "w": 534464,
+      "b": 589760,
+      "inputs": [
+        "block_12_add"
+      ]
+    },
+    {
+      "name": "block_13_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_13_expand"
+      ]
+    },
+    {
+      "name": "block_13_pad",
+      "op": "pad",
+      "top": 0,
+      "bottom": 1,
+      "left": 0,
+      "right": 1,
+      "inputs": [
+        "block_13_expand_relu"
+      ]
+    },
+    {
+      "name": "block_13_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 2,
+      "padding": "valid",
+      "act": "linear",
+      "cin": 576,
+      "dw": 590336,
+      "b": 595520,
+      "inputs": [
+        "block_13_pad"
+      ]
+    },
+    {
+      "name": "block_13_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_13_depthwise"
+      ]
+    },
+    {
+      "name": "block_13_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 576,
+      "cout": 160,
+      "w": 596096,
+      "b": 688256,
+      "inputs": [
+        "block_13_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_14_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 160,
+      "cout": 960,
+      "w": 688416,
+      "b": 842016,
+      "inputs": [
+        "block_13_project"
+      ]
+    },
+    {
+      "name": "block_14_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_14_expand"
+      ]
+    },
+    {
+      "name": "block_14_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 960,
+      "dw": 842976,
+      "b": 851616,
+      "inputs": [
+        "block_14_expand_relu"
+      ]
+    },
+    {
+      "name": "block_14_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_14_depthwise"
+      ]
+    },
+    {
+      "name": "block_14_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 960,
+      "cout": 160,
+      "w": 852576,
+      "b": 1006176,
+      "inputs": [
+        "block_14_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_14_add",
+      "op": "add",
+      "inputs": [
+        "block_13_project",
+        "block_14_project"
+      ]
+    },
+    {
+      "name": "block_15_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 160,
+      "cout": 960,
+      "w": 1006336,
+      "b": 1159936,
+      "inputs": [
+        "block_14_add"
+      ]
+    },
+    {
+      "name": "block_15_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_15_expand"
+      ]
+    },
+    {
+      "name": "block_15_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 960,
+      "dw": 1160896,
+      "b": 1169536,
+      "inputs": [
+        "block_15_expand_relu"
+      ]
+    },
+    {
+      "name": "block_15_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_15_depthwise"
+      ]
+    },
+    {
+      "name": "block_15_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 960,
+      "cout": 160,
+      "w": 1170496,
+      "b": 1324096,
+      "inputs": [
+        "block_15_depthwise_relu"
+      ]
+    },
+    {
+      "name": "block_15_add",
+      "op": "add",
+      "inputs": [
+        "block_14_add",
+        "block_15_project"
+      ]
+    },
+    {
+      "name": "block_16_expand",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 160,
+      "cout": 960,
+      "w": 1324256,
+      "b": 1477856,
+      "inputs": [
+        "block_15_add"
+      ]
+    },
+    {
+      "name": "block_16_expand_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_16_expand"
+      ]
+    },
+    {
+      "name": "block_16_depthwise",
+      "op": "dwconv",
+      "k": 3,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 960,
+      "dw": 1478816,
+      "b": 1487456,
+      "inputs": [
+        "block_16_expand_relu"
+      ]
+    },
+    {
+      "name": "block_16_depthwise_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "block_16_depthwise"
+      ]
+    },
+    {
+      "name": "block_16_project",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "same",
+      "act": "linear",
+      "cin": 960,
+      "cout": 320,
+      "w": 1488416,
+      "b": 1795616,
+      "inputs": [
+        "block_16_depthwise_relu"
+      ]
+    },
+    {
+      "name": "Conv_1",
+      "op": "conv",
+      "k": 1,
+      "stride": 1,
+      "padding": "valid",
+      "act": "linear",
+      "cin": 320,
+      "cout": 1280,
+      "w": 1795936,
+      "b": 2205536,
+      "inputs": [
+        "block_16_project"
+      ]
+    },
+    {
+      "name": "out_relu",
+      "op": "relu",
+      "max": 6.0,
+      "inputs": [
+        "Conv_1"
+      ]
+    },
+    {
+      "name": "global_average_pooling2d",
+      "op": "gap",
+      "inputs": [
+        "out_relu"
+      ]
+    },
+    {
+      "name": "class_probabilities",
+      "op": "dense",
+      "in": 1280,
+      "out": 3,
+      "w": 2206816,
+      "b": 2210656,
+      "act": "softmax",
+      "inputs": [
+        "global_average_pooling2d"
+      ]
+    }
+  ],
+  "output": "class_probabilities",
+  "weights_file": "weights.bin",
+  "weights_floats": 2210659,
+  "weights_sha256": "d61c81fc21786827f17167f032d85c06213a0f3cdaa6164299cf5167ef7e0802",
+  "temperature": 1.5,
+  "confidence_threshold": 0.7273571133672093,
+  "review_threshold": {
+    "threshold": 0.7273571133672093,
+    "coverage": 0.5833333333333334,
+    "accepted_accuracy": 0.9028571428571428,
+    "target_accuracy": 0.9
+  },
+  "mode": "own",
+  "production_ready": false,
+  "calibration": {
+    "temperature": 1.5,
+    "fitted": true,
+    "validation_images": 300,
+    "validation_groups": 100,
+    "note": "Suhu dari prediksi out-of-fold CV per-buah pada foto sendiri; belum dinilai pada data independen"
+  },
+  "architecture": "mobilenet_v2_lr",
+  "parameters": 2261827,
+  "pad_color": 127,
+  "keras_parity_max_abs_error": 3.841382272773419e-06,
+  "source_run": "outputs/experiments/perbandingan_model/final"
+}

@@ -116,7 +116,7 @@ def main(argv=None):
 
     study_steps(root, args.skip_final)
     status["steps"]["study"] = "selection frozen, final models present, locked test evaluated once"
-    export_web.run_export(site, True, True, release, root, fixtures)
+    export_web.run_export(site, False, True, release, root, fixtures)
     status["steps"]["export"] = "done"
     code, tail = run(["node", "tests/js_parity.mjs", "--site", site, "--fixtures", fixtures, "--write-info"], timeout=3600)
     if code:

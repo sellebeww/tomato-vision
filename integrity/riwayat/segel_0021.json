@@ -1,0 +1,19 @@
+{
+  "dibuat": "2026-12-11T22:21:10+07:00",
+  "audit_entri": 21,
+  "audit_hash": "48fabb3bca47e573ce2d133aa7aa21c48050f2363d2804e771b2f10412ae839f",
+  "jumlah": {
+    "foto": 509,
+    "turunan": 431,
+    "dokumen": 49
+  },
+  "status_foto": {
+    "historical_owner_attested": 500,
+    "separate_series_unverified": 9
+  },
+  "sha256": {
+    "foto": "c58979b667bec59379a73158b837b320c79fd2e3bb54ca98f56dc6ffc6719937",
+    "turunan": "8efffcc80bd406a73db1f138c49832a41fe420345010088056d76fe5021396b8",
+    "dokumen": "d5561215cadb4b5ceb78d3371dc440988feaa45011599d8e19e4a735a33309e7"
+  }
+}

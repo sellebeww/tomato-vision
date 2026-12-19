@@ -85,6 +85,24 @@ assert.throws(() => Core.letterbox(new Uint8Array(4), 6000, 5000, 3, 128, 127), 
 assert.equal(Core.pyRound(0.5), 0); assert.equal(Core.pyRound(1.5), 2); assert.equal(Core.pyRound(2.5), 2); assert.equal(Core.pyRound(2.6), 3);
 assert.ok(Core.temperatureScale([0.2, 0.3, 0.5], 1).every((v, i) => Math.abs(v - [0.2, 0.3, 0.5][i]) < 1e-9), 'T=1 is identity');
 
+// Focus map (occlusion) and freshness index: JS must follow the Keras-computed map (tests/fixtures/focus_parity.json, src/peta_fokus.py).
+{
+  const focus = JSON.parse(readFileSync(path.join(fixtureDir, 'focus_parity.json')));
+  const spec = JSON.parse(readFileSync(path.join(siteDir, manifest.models.find(m => m.id === manifest.default).path, 'model.json')));
+  const model = Core.createModel(spec, anyBuffer);
+  assert.equal(spec.temperature, focus.temperature, 'focus fixture was made with another temperature; re-run python -m src.peta_fokus');
+  let worstFocus = 0;
+  for (const c of focus.cases) {
+    const map = Core.focusMap(model, b64(c.expected_input), focus.grid);
+    assert.equal(map.target, c.target, c.name + ': focus target class');
+    const error = maxAbs(Array.from(map.drops), c.drops);
+    assert.ok(error < 1e-3, `${c.name}: focus map deviates from Keras by ${error}`);
+    worstFocus = Math.max(worstFocus, error);
+  }
+  assert.ok(Math.abs(Core.freshnessIndex(['segar', 'tidak_segar', 'busuk'], [0.6, 0.2, 0.2]) - 70) < 1e-9, 'freshness index = 100 x (segar + 0.5 x tidak_segar)');
+  console.error("focus map: max error vs Keras", worstFocus.toExponential(1));
+}
+
 // model_info.json: must describe exactly the models that were just verified
 const infoPath = path.join(siteDir, 'model_info.json');
 if (existsSync(infoPath)) {

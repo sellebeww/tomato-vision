@@ -45,7 +45,7 @@ class WebBundleTests(unittest.TestCase):
             self.assertEqual(spec["classes"], CLASS_NAMES)
             self.assertFalse(spec["production_ready"])
             self.assertLessEqual(spec["keras_parity_max_abs_error"], 1e-4)
-            self.assertLess(len(raw), 5_000_000, "target: model under 5 MB")
+            self.assertLess(len(raw), 15_000_000, "target: model under 15 MB")
 
     def test_offsets_stay_inside_weights(self):
         for entry in self.manifest["models"]:
@@ -64,7 +64,7 @@ class WebBundleTests(unittest.TestCase):
             flat = np.frombuffer(raw, dtype="<f4").astype("float64")
             for case in fixture["cases"]:
                 tensor = np.frombuffer(base64.b64decode(case["expected_input"]), dtype=np.uint8)
-                x = (tensor.reshape(128, 128, 3) / 255).astype("float32")
+                x = (tensor.reshape(spec["input_size"], spec["input_size"], 3) / 255).astype("float32")
                 views = np.stack([x, x[:, ::-1, :], np.clip(x * .9, 0, 1), np.clip(x * 1.1, 0, 1)])
                 actual = forward_graph(spec["nodes"], flat, views, spec["output"])
                 np.testing.assert_allclose(actual, np.asarray(case["expected_views"]), atol=1e-4,
@@ -147,7 +147,7 @@ class FixtureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             photo = Path(tmp, "uji.png")
             Image.new("RGB", (80, 60), (200, 40, 30)).save(photo)
-            run = ROOT_DIR / "models/release/baseline_augmented"
+            run = ROOT_DIR / "models/release" / json.loads((ROOT_DIR / "models/release/release.json").read_text())["default"]
             self.assertEqual(write_fixture(run, Path(tmp, "kasus.json"), [str(photo)]), 13)
 
 

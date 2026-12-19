@@ -1,0 +1,49 @@
+{
+  "config": {
+    "seed": 42,
+    "image_size": 224,
+    "batch_size": 16,
+    "epochs": 50,
+    "learning_rate": 0.001,
+    "dropout": 0.35,
+    "weight_decay": 0.0001,
+    "patience": 10,
+    "train_samples_per_class": 300,
+    "threads": 4,
+    "confidence_threshold": 0.7,
+    "architecture": "mobilenet_v2_lr",
+    "augment": null,
+    "bn_momentum": 0.99,
+    "lr_schedule": "plateau",
+    "restore_best": true
+  },
+  "classes": [
+    "segar",
+    "tidak_segar",
+    "busuk"
+  ],
+  "temperature": 1.5,
+  "calibration": {
+    "temperature": 1.5,
+    "fitted": true,
+    "validation_images": 300,
+    "validation_groups": 100,
+    "note": "Suhu dari prediksi out-of-fold CV per-buah pada foto sendiri; belum dinilai pada data independen"
+  },
+  "review_threshold": {
+    "threshold": 0.7273571133672093,
+    "coverage": 0.5833333333333334,
+    "accepted_accuracy": 0.9028571428571428,
+    "target_accuracy": 0.9
+  },
+  "mode": "own",
+  "production_ready": false,
+  "model_parameters": 2261827,
+  "runtime": {
+    "backbone": "MobileNetV2 ImageNet (beku)",
+    "head": "regresi logistik C=0.05",
+    "data_eksternal": "3104 gambar CC BY 4.0 dari 3 sumber (label parsial, EM), bobot 0.3"
+  },
+  "dataset_fingerprint": "0c99ac1b42dde85cf7e5e6e662b661e98aaae6265df2a395d9567a3dc254df89",
+  "source_run": "outputs/experiments/perbandingan_model/final"
+}

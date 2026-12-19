@@ -46,7 +46,11 @@ def serve(folder):
 
 def make_assets(folder):
     folder.mkdir(parents=True, exist_ok=True)
-    tomato = Image.open(ROOT / "data/raw/TOM031_segar.png").convert("RGB")
+    sources = sorted(p for p in (ROOT / "data/raw").iterdir()
+                     if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"})
+    if len(sources) < 12:
+        raise ValueError("Browser E2E requires at least 12 local images in data/raw/")
+    tomato = Image.open(sources[0]).convert("RGB")
     assets = {"tomato": folder / "tomat.jpg", "dark": folder / "gelap.jpg", "blur": folder / "buram.jpg",
               "blue": folder / "bukan_tomat.png", "big_ok": folder / "besar_20mp.jpg", "too_big": folder / "terlalu_besar_27mp.png",
               "heic": folder / "iphone.heic", "text": folder / "catatan.txt"}
@@ -60,7 +64,7 @@ def make_assets(folder):
     assets["heic"].write_bytes(b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + bytes(64))
     assets["text"].write_text("bukan gambar")
     many = []
-    for i, path in enumerate(sorted((ROOT / "data/raw").glob("*.png"))[:12]):
+    for i, path in enumerate(sources[:12]):
         target = folder / f"banyak_{i:02d}.jpg"
         Image.open(path).convert("RGB").resize((640, 640)).save(target, quality=85)
         many.append(target)

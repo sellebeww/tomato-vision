@@ -28,11 +28,12 @@ def make_handler(predictor=None):
         model=None
         if current:
             evaluation=current.run/'evaluation.json'
-            model={key:current.meta[key] for key in ('mode','classes','config','best_epoch','epochs_run',
+            # release models (transfer learning) have no epoch/validation fields
+            model={key:current.meta.get(key) for key in ('mode','classes','config','best_epoch','epochs_run',
                    'model_parameters','validation','train_clean','production_ready','dataset_fingerprint')}
             model['run']=str(current.run.relative_to(ROOT_DIR)) if current.run.is_relative_to(ROOT_DIR) else current.run.name
             model['evaluation']=json.loads(evaluation.read_text()) if evaluation.exists() else None
-        return {'title':'Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol',
+        return {'title':'Tomato Vision: Perbandingan Model Klasifikasi Kesegaran Tomat (Segar, Tidak Segar, Busuk) dari Fitur Klasik, CNN dari Nol, dan Transfer Learning',
                 'dataset':dataset_readiness(),'model':model,'job':jobs.status()}
 
     class Handler(BaseHTTPRequestHandler):

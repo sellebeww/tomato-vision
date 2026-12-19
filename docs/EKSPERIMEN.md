@@ -1,5 +1,7 @@
 # Dari foto asli sampai berkas pengumpulan
 
+> **Catatan (Desember 2026).** Panduan ini mendokumentasikan alur studi CNN dari nol (`src.cv_study`). Penelitian sekarang membandingkan 21 model dan memakai data publik tambahan; lihat [PERBANDINGAN_MODEL.md](PERBANDINGAN_MODEL.md). Paket `submission/` sekarang berisi revisi untuk studi perbandingan, dibuat dengan `python -m scripts.pengumpulan_perbandingan susun` lalu `kemas`; paket lama dari studi CNN ini sudah dihapus. Perintah `scripts.buat_pengumpulan` di bawah hanya untuk studi CNN.
+
 Alur untuk dataset kamera. Foto disiapkan menurut [PEMOTRETAN.md](PEMOTRETAN.md). Semua perintah dijalankan dari
 root proyek.
 
@@ -108,21 +110,19 @@ python -m scripts.buat_pengumpulan kemas
 | `-Dataset.zip` | dataset |
 | `-Presentation Final.zip` | semua berkas di atas, untuk diunggah |
 
-`susun` melatih ulang model akhir satu kali di dalam notebook, jadi butuh waktu tambahan. Isi lama dipindahkan ke
-cadangan (`outputs/cadangan/`), tidak ditimpa.
+`susun` melatih ulang model akhir satu kali di dalam notebook, jadi butuh waktu tambahan.
 
 Teks Analysis dibentuk dari angka studi menurut aturan sederhana. Tim wajib membacanya, menambahkan penjelasan dari
 pengamatan foto yang salah diklasifikasikan, dan memeriksa daftar rujukan.
 
-## Foto lama (pribadi, diolah AI)
+## Foto lama untuk eksperimen historis
 
 ```bash
 python -m src.manifest                      # bundle dari data/annotations.csv
 python -m src.cv_study --root outputs/experiments/foto_lama protocol --bundle data/prepared/<id> --foto-lama
 ```
 
-Langkah selanjutnya sama (`sweep` sampai `test`, lalu `susun` dan `kemas`). Setiap foto harus berstatus
-`personal_ai_processed_owner_attested`; keterangan asal foto ditulis penyusun ke laporan, slide, dan dataset.
+Opsi ini mereproduksi eksperimen historis, pada arsip gambar historis. Berkas untuk peninjauan mencatat bahwa bukti kamera belum tersedia. Studi akhir memakai 300 gambar, dan 45 hash uji juga terdapat pada evaluasi sebelumnya. Alur kajian data primer memakai K2 setelah data tersedia.
 
 ## Latihan tanpa foto kamera
 

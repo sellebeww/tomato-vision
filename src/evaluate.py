@@ -10,6 +10,13 @@ from src.preprocessing import load_arrays
 def is_camera_data(dataset):
     return 'original_camera_verified' in (dataset.get('provenance_counts') or {})
 
+def freshness_index(probs):
+    """Indeks ordinal 0-100 = 100 x (P segar + 0,5 x P tidak segar); turunan probabilitas, bukan ukuran fisik. Sama dengan freshnessIndex() di JS."""
+    from src.config import CLASS_NAMES
+    probs = np.asarray(probs)
+    return 100 * (probs[..., CLASS_NAMES.index("segar")] + 0.5 * probs[..., CLASS_NAMES.index("tidak_segar")])
+
+
 def temperature_scale(probs, temperature=1.0):
     probs=np.asarray(probs)
     if not np.isfinite(temperature) or temperature<=0:

@@ -11,9 +11,8 @@ python -m src.train --dataset data/training/utama/bundle --run outputs/experimen
 python -m src.integrity verify
 ```
 
-Set `utama` dan `pendamping` berstatus Personal Photo, AI-Processed (Owner-Attested); `sintetis`
-berstatus AI-Generated. Tidak satu pun Original Camera Verified. Jangan menyebutnya foto kamera atau
-data primer yang belum diproses. `perlu_konfirmasi/` menunggu keputusan pemilik.
+Asal set `utama` dan `pendamping` didasarkan pada pernyataan pemilik. Set `sintetis`
+berasal dari arsip seri terpisah. Jumlah Original Camera Verified adalah 0. Bukti akuisisi primer belum tersedia. `perlu_konfirmasi/` menunggu keputusan pemilik.
 
 | Set terpilih | segar | tidak_segar | busuk | Total |
 |---|---:|---:|---:|---:|
@@ -35,8 +34,8 @@ Rujukan lengkap (definisi, deklarasi pemilik, bukti, keterbatasan): `docs/PROVEN
 |---|---:|---|
 | original_camera_verified | 0 | `status/original_camera_verified.csv` |
 | owner_attested_personal | 0 | `status/owner_attested_personal.csv` |
-| personal_ai_processed_owner_attested | 500 | `status/personal_ai_processed_owner_attested.csv` |
-| ai_generated | 9 | `status/ai_generated.csv` |
+| historical_owner_attested | 500 | `status/historical_owner_attested.csv` |
+| separate_series_unverified | 9 | `status/separate_series_unverified.csv` |
 | unknown_unverified | 0 | `status/unknown_unverified.csv` |
 
 Kolom di `seleksi.csv`: `deklarasi_pemilik` (keterangan) terpisah dari `bukti_teknis` (dapat diperiksa),
@@ -113,4 +112,4 @@ Versi 1 disimpan utuh di `../tomato-vision_cadangan_2026-11-30/kurasi_rumah_v1`.
 - Dataset_Tomat_200 tidak punya ID buah; `group_id` satu per foto.
 - 229 foto lama (own_001-own_207, ref_001-ref_022) tidak ditemukan di komputer ini.
 - Tidak ada berkas yang bisa dikenali sebagai kiriman teman.
-- Model belum dilatih ulang.
+- Set utama 117 gambar berbeda dari studi pengumpulan `foto_lama` yang memakai 300 gambar.

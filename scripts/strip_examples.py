@@ -3,7 +3,6 @@
 
 Usage: python scripts/strip_examples.py [--site site]
 Idempotent. Afterwards the page shows no example buttons or gallery and runs without errors.
-Re-enable with: python -m src.export_web (examples are on by default).
 """
 import argparse
 import json

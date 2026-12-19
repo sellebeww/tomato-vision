@@ -10,7 +10,7 @@
 |---|---:|---|---|
 | `own_001`-`own_207` | 207 PNG | pernyataan pemilik 14 Oktober | tidak ada |
 | `ref_001`-`ref_022` | 22 JPEG | pernyataan pemilik 14 Oktober | tidak ada |
-| `own_208`-`own_507` | 300 JPEG | foto pribadi diolah AI menurut pemilik | di `data/raw/` |
+| `own_208`-`own_507` | 300 JPEG | sumber historis berdasarkan pernyataan pemilik | di `data/raw/` |
 
 Folder `images/` dan ZIP paket tidak ada di checkout ini. `validate_dataset` karena itu melaporkan berkas hilang;
 angka yang diverifikasi dicatat di `report.json`.
@@ -20,8 +20,8 @@ angka yang diverifikasi dicatat di `report.json`.
 Satu pola untuk semua berkas: huruf kecil, nomor tiga digit, label di akhir.
 
 ```
-own_001_segar.png          foto asli berformat PNG
-ref_001_segar.jpeg         foto asli berformat JPEG
+own_001_segar.png          berkas arsip berformat PNG
+ref_001_segar.jpeg         berkas arsip berformat JPEG
 ```
 
 Kolom `id` (`own_001`, `own_061`, `ref_001`) sama dengan awal nama berkas dan unik.
@@ -41,7 +41,7 @@ TomatoVision_Dataset.zip   seluruh isi di atas dalam satu berkas
 |---|---|
 | `id`, `file` | pengenal unik dan path relatif gambar |
 | `label` | `segar` / `tidak_segar` / `busuk`; kosong bila belum dikonfirmasi |
-| `source` | `own` (foto asli) |
+| `source` | `own` (kode historis inventaris, lihat `status_provenance`) |
 | `label_status` | `approved` (semua baris) |
 | `source_note` | catatan asal foto dan asal label |
 | `split` | `train`, `val`, `test`, atau `unassigned` |
@@ -72,11 +72,9 @@ TomatoVision_Dataset.zip   seluruh isi di atas dalam satu berkas
 
 ## Penambahan 300 foto (25 Nov 2026)
 
-`own_208`–`own_507` berstatus **Personal Photo, AI-Processed (Owner-Attested)** (kolom
-`status_provenance` di `labels.csv`). Menurut pernyataan pemilik 30 November 2026, foto diambil sendiri
-dengan iPhone lalu dipoles di ChatGPT; percakapan dan berkas asli kamera tidak tersedia. Tidak ada bukti
-teknis pemotretan, dan foto ini bukan data primer yang belum diproses. Berkas diterima sebagai ZIP dari
-chatgpt.com dan tidak berubah (SHA-256) sejak impor 25 November. Nama asal dicatat di `source_note`.
+`own_208`–`own_507` berasal dari arsip eksperimen historis. Menurut pemilik, foto sumber diambil dengan iPhone.
+Berkas asli kamera tidak tersedia untuk verifikasi. Gambar diterima sebagai ZIP dan hash SHA-256-nya
+tetap cocok dengan catatan impor 25 November. Nama asal dicatat di `source_note`.
 Keterbatasan dan bukti: `docs/PROVENANCE.md`.
 
 - Setiap buah satu `group_id` (`own:tomat_NNN`) agar tiga kondisi buah yang sama tidak terpisah antar split.

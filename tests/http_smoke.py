@@ -1,7 +1,6 @@
 """Read-only checks against a running local demo; does not save labels."""
 import base64
 import json
-from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
@@ -29,13 +28,12 @@ def main():
     status,body=call('/api/photos')
     rows=json.loads(body)
     assert status==200 and rows
-    status,body=call('/photo/'+rows[0]['sha256'])
-    assert status==200 and body[:2]==b'\xff\xd8'
+    status,image=call('/photo/'+rows[0]['sha256'])
+    assert status==200 and image[:2]==b'\xff\xd8'
     assert call('/api/predict',{'image':'bad'})[0]==403
     assert call('/api/status',host='external.example')[0]==403
     assert call('/api/predict',{'image':'not base64'},settings['csrf'])[0]==400
     assert call('/api/labels',{'rows':[]},settings['csrf'])[0]==400
-    image=Path('data/raw/TOM001_segar.png').read_bytes()
     status,body=call('/api/predict',{'image':base64.b64encode(image).decode()},settings['csrf'])
     result=json.loads(body)
     assert status==200 and abs(sum(result['probabilities'].values())-1)<1e-5
@@ -47,7 +45,8 @@ def main():
     status,body=call('/api/dashboard')
     dashboard=json.loads(body)
     assert status==200 and dashboard['dataset']['own_images']==len(rows)
-    assert call('/api/annotations')[0]==200
+    status,body=call('/api/annotations')
+    assert status==200 and all(row.get('provenance_status') for row in json.loads(body)['rows'])
     assert call('/api/report')[0]==200
     assert call('/artifact/confusion_matrix.png')[0]==200
     assert call('/style.css')[0]==200 and call('/app.js')[0]==200

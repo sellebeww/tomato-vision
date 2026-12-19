@@ -1,6 +1,6 @@
 # Menjalankan dan mendemokan Tomato Vision
 
-Judul: **Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol**.
+Judul: **Tomato Vision: Perbandingan Model Klasifikasi Kesegaran Tomat (Segar, Tidak Segar, Busuk) dari Fitur Klasik, CNN dari Nol, dan Transfer Learning**.
 
 ## Jalankan
 
@@ -29,7 +29,7 @@ jika data foto sendiri belum memenuhi pemeriksaan teknis.
    Hasil dapat diunduh sebagai JSON. Foto prediksi tidak otomatis masuk dataset.
 3. Di **Dataset & label**, tunjukkan jumlah foto, yang sudah terkonfirmasi, dan yang belum ditinjau.
    Foto baru hanya diimpor setelah pemilik mengonfirmasi hasil pemotretan sendiri.
-   File asli tidak diubah; salinan identik dilewati.
+   Berkas unggahan disimpan apa adanya. Impor biasa belum memverifikasi asal iPhone atau riwayat pengolahan. Gunakan [alur kamera K2](PEMOTRETAN.md) untuk akuisisi data primer.
 4. Isi label dan satu ID tetap per buah fisik. Semua hari/sudut satu buah memiliki
    ID sama. Simpan label; backup dibuat. Edit dari tab lain yang usang akan ditolak
    agar tidak menimpa perubahan baru. Gunakan filter/search untuk meninjau data.

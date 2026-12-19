@@ -22,6 +22,7 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parent.parent
 INFO = ROOT / "site" / "model_info.json"
 REPORT = ROOT / "site" / "data" / "report.json"
+COMPARISON = ROOT / "site" / "data" / "perbandingan.json"
 README = ROOT / "README.md"
 START, END = "<!-- model_info:start -->", "<!-- model_info:end -->"
 RSTART, REND = "<!-- results:start -->", "<!-- results:end -->"
@@ -74,7 +75,7 @@ def readme_block(info, entry):
         START,
         f"Diambil otomatis dari [`site/model_info.json`](site/model_info.json) (model `{f['id']}`, diekspor {f['date']}):",
         "",
-        f"- Model: CNN `{f['arch']}`, {f['params']} parameter, bobot web {f['mb']} MB. Dilatih dengan TensorFlow {f['tf']} / Keras {f['keras']}.",
+        f"- Model: `{f['id']}` (arsitektur `{f['arch']}`), {f['params']} parameter, bobot web {f['mb']} MB. Dilatih dengan TensorFlow {f['tf']} / Keras {f['keras']}.",
         f"- Ekspor vs Keras: selisih maksimum probabilitas {f['export_err']} (gerbang ekspor: {f['export_gate']}).",
         f"- JavaScript vs Keras ({f['cases']} kasus uji, `tests/js_parity.mjs`): selisih maksimum keluaran jaringan **{f['net']}** (batas uji {f['net_tol']}); "
         f"termasuk pengubahan ukuran foto, selisih probabilitas maksimum **{f['e2e']}** (batas {f['e2e_tol']}).",
@@ -87,7 +88,7 @@ def docx_segments(info, entry, colab_tested):
     return [
         ("Demo online (GitHub Pages).", "bold"),
         (" Model TensorFlow diekspor untuk inferensi di browser. Situs statis di https://sellebeww.github.io/tomato-vision/ (aktif setelah GitHub Pages diaktifkan pada repositori) "
-         f"menjalankan CNN {f['arch']} ({f['params']} parameter, bobot {f['mb']} MB; dilatih dengan TensorFlow {f['tf']}, diekspor {f['date']}) dengan JavaScript murni, karena GitHub Pages tidak dapat "
+         f"menjalankan model {f['id']} ({f['params']} parameter, bobot {f['mb']} MB; dilatih dengan TensorFlow {f['tf']}, diekspor {f['date']}) dengan JavaScript murni, karena GitHub Pages tidak dapat "
          "menjalankan Python/TensorFlow. Bobot model Keras diekspor (", "text"),
         ("python -m src.export_web", "code"),
         ("; BatchNorm dilipat ke konvolusi) dan foto tidak diunggah ke server. Paritas dengan TensorFlow (dicatat otomatis di ", "text"),
@@ -312,10 +313,34 @@ def replace_block(text, start, end, block):
     return re.sub(re.escape(start) + ".*?" + re.escape(end), lambda m: block, text, flags=re.S)
 
 
+def comparison_block(data):
+    rows = ["| Model | Keluarga | Macro-F1 | Selang 95% |", "|---|---|---:|---|"]
+    for m in data["model"]:
+        name = f"**{m['nama']}** (dipakai di demo)" if m["terpilih"] else m["nama"]
+        rows.append(f"| {name} | {m['keluarga']} | {m['macro_f1']:.3f} | {m['ci'][0]:.2f} – {m['ci'][1]:.2f} |".replace(".", ","))
+    cross = []
+    if data.get("lintas_sumber"):
+        pc = lambda v: f"{v * 100:.1f}%".replace(".", ",")
+        cross = ["**Uji ke sumber foto lain** (foto yang tidak ikut latih; “sumber baru” = dilatih tanpa sumber itu):", "",
+                 "| Uji | Ukuran | n | Hanya foto sendiri | Sumber baru | Model dipakai |", "|---|---|---:|---:|---:|---:|",
+                 *[f"| {r['uji']} | {r['ukuran']} | {r['n']} | {pc(r['hanya_foto_sendiri'])} | {pc(r['sumber_baru'])} | {pc(r['model_akhir'])} |"
+                   for r in data["lintas_sumber"]], ""]
+    focus = []
+    if data.get("fokus"):
+        f = data["fokus"]
+        focus = [f"**Apakah model melihat tomatnya?** Pada {f['n_gambar']} foto rumah kaca ({f['n_kotak']} kotak, tidak dipakai melatih) bagian yang paling memengaruhi "
+                 f"dugaan jatuh di dalam tomat pada {f['hit_rate'] * 100:.0f}% foto (selang 95% {f['hit_rate_ci95'][0] * 100:.0f}–{f['hit_rate_ci95'][1] * 100:.0f}%); "
+                 f"tebakan acak {f['peluang_acak'] * 100:.0f}%. {f['ringkas']}", ""]
+    return "\n".join([RSTART, "Diambil otomatis dari [`site/data/perbandingan.json`](site/data/perbandingan.json). "
+                       + data["ringkasan"], "", *rows, "", data["catatan"], "", *cross, *focus, *[f"- {t}" for t in data["batas"]], REND])
+
+
 def update_readme(info, entry, check, report=None, readme=None):
     readme = Path(readme or README)
     text = readme.read_text()
     new = replace_block(text, START, END, readme_block(info, entry))
+    if report is None and COMPARISON.exists():
+        new = replace_block(new, RSTART, REND, comparison_block(json.loads(COMPARISON.read_text())))
     if report is not None:
         block = single_split_results_block(report) if report.get("study_type") == "single_split" else results_block(report)
         new = replace_block(new, RSTART, REND, block)

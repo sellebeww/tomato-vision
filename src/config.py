@@ -59,8 +59,8 @@ class ExperimentConfig:
             raise ValueError("Invalid learning rate / dropout")
         if not 0 <= self.weight_decay < 1 or not 0 <= self.confidence_threshold <= 1:
             raise ValueError("Invalid regularization / threshold")
-        if self.architecture not in {"baseline", "regularized"}:
-            raise ValueError("CNN architecture must be baseline or regularized")
+        if self.architecture not in {"baseline", "regularized", "mobilenet_v2_lr"}:
+            raise ValueError("Architecture must be baseline, regularized or mobilenet_v2_lr")
 
     @classmethod
     def load(cls, path=None):

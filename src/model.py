@@ -1,4 +1,7 @@
-"""Two CNNs initialized from scratch; no downloaded/pretrained weights."""
+"""CNN dari nol (tanpa bobot pretrained) untuk studi CNN lama dan sebagai satu keluarga dalam src.perbandingan_model.
+
+Model yang dipakai di demo web TIDAK dibangun di sini: ia MobileNetV2 ImageNet beku + regresi logistik (src.model_terbaik).
+"""
 from src.config import ExperimentConfig, NUM_CLASSES, LEARNING_RATE
 
 def build_model(input_shape=None, num_classes=NUM_CLASSES, learning_rate=LEARNING_RATE, config=None):

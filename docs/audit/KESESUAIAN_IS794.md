@@ -2,9 +2,11 @@
 
 Dasar: `outputs/assignment_audit/assignment_text.txt` (teks PDF tugas).
 
+> **Catatan (Desember 2026).** Audit ini ditulis untuk paket studi CNN dari nol. Judul, perbandingan 21 model, dan data publik tambahan datang sesudahnya ([PERBANDINGAN_MODEL.md](../PERBANDINGAN_MODEL.md)); ketentuan di bawah belum dinilai ulang terhadap paket baru.
+
 | Ketentuan | Status | Yang menutupnya |
 |---|---|---|
-| Data primer hasil akuisisi sendiri | **Berisiko**: 300 foto berstatus pribadi menurut pernyataan pemotret, sudah diolah AI, tanpa berkas kamera; kondisi tiap buah kemungkinan terbentuk saat pengolahan | keputusan dosen ([rincian](../PROVENANCE.md)) |
+| Data primer hasil akuisisi sendiri | **Belum terpenuhi** menurut audit bukti proyek. Berkas asli kamera untuk 300 gambar belum tersedia. Kondisi tiap grup belum dapat dikonfirmasi dari catatan pemotretan | keputusan dosen ([rincian](../PROVENANCE.md)) |
 | Minimal 100 gambar | 300 foto (100 buah), dengan catatan status di atas | `src.cv_study protocol --foto-lama` |
 | Model neural network | Siap: tiga konfigurasi CNN dari nol | `src/model.py`, `src/cv_study.py` |
 | Evaluasi relevan | Siap: akurasi, macro-F1, confusion matrix, ECE, interval, pembanding, uji latar dan gangguan | `src.cv_study test` |

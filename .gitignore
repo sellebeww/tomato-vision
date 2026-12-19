@@ -65,5 +65,15 @@ data/training/
 tugas/template/
 submission/
 outputs/pengumpulan*/
-outputs/cadangan/
 data/uji_terkunci.jsonl
+
+# Gambar publik pihak ketiga (~1 GB, berkas tunggal > 100 MB); diunduh ulang lewat src/data_khatun.py dan
+# README_sumber.md di tiap folder. Manifest dan README tetap dilacak.
+data/eksternal/**/*.zip
+data/eksternal/**/*.parquet
+# Ekspor web lama yang bisa dibangun ulang
+outputs/web_*/
+
+# Data eksternal berlisensi (CC BY 4.0): jangan masuk git, unduh ulang sesuai docs/DATASET.md
+data/eksternal/**/*.zip
+data/eksternal/agml_dl/

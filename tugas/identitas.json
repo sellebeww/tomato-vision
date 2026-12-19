@@ -1,5 +1,5 @@
 {
-  "judul": "Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol",
+  "judul": "Tomato Vision: Perbandingan Model Klasifikasi Kesegaran Tomat (Segar, Tidak Segar, Busuk) dari Fitur Klasik, CNN dari Nol, dan Transfer Learning",
   "tahap": "Final Project (Week 13–14)",
   "kelas": "D",
   "grup": "UBUR UBUR IKAN LELE",

@@ -18,7 +18,7 @@ const model = Core.createModel(spec, raw.buffer.slice(raw.byteOffset, raw.byteOf
 const out = request.images.map(image => {
   try {
     const result = Core.predictPixels(model, new Uint8Array(Buffer.from(image.rgb, 'base64')), image.width, image.height, 3);
-    return {name: image.name, label: result.label, probabilities: result.probabilities, needs_review: result.needs_review,
+    return {name: image.name, label: result.label, probabilities: result.probabilities, needs_review: result.needs_review, freshness_index: result.freshness_index,
       review_reasons: result.review_reasons, threshold: spec.confidence_threshold};
   } catch (error) { return {name: image.name, error: String(error.message || error)}; }
 });

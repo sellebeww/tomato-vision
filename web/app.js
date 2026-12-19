@@ -1,6 +1,13 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const labels = {segar:'Segar',tidak_segar:'Tidak segar',busuk:'Busuk'};
+const origins = {
+  original_camera_verified: 'Asal kamera didukung bukti impor',
+  owner_attested_personal: 'Foto sendiri menurut pernyataan pemilik',
+  historical_owner_attested: 'Sumber historis menurut pernyataan pemilik',
+  separate_series_unverified: 'Gambar seri terpisah. Sumber belum terverifikasi',
+  unknown_unverified: 'Asal belum terverifikasi',
+};
 let csrf='', rows=[], revision='', dirty=false, dashboard=null, predictions=[], previewURL='';
 let modelLoaded=false, jobTimer=null, importBusy=false;
 const el=(tag,text,css)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(css)node.className=css;return node;};
@@ -27,7 +34,10 @@ function renderPhotos(){
   $('photo-count').textContent=visible.length+' dari '+rows.length+' foto ditampilkan.';
   $('photos').replaceChildren();
   for(const row of visible){
-    const card=el('article',undefined,'photo'),img=el('img');img.src='/photo/'+row.sha256;img.loading='lazy';img.alt='Foto sendiri: '+row.filepath.split('/').pop();card.append(img,el('small',row.filepath.split('/').pop()));
+    const filename=row.filepath.split('/').pop();
+    const card=el('article',undefined,'photo'),img=el('img');
+    img.src='/photo/'+row.sha256;img.loading='lazy';img.alt=filename;
+    card.append(img,el('small',filename),el('small',origins[row.provenance_status] || origins.unknown_unverified));
     for(const field of ['group_id','label','notes']){
       const label=el('label',{group_id:'ID buah fisik',label:'Kelas kesegaran',notes:'Catatan pengamatan'}[field]);
       const input=el(field==='label'?'select':'input');
@@ -45,9 +55,10 @@ function renderEvaluation(model){
   for(const target of ['eval-stats','confusion','class-metrics','robustness','model-details'])$(target).replaceChildren();
   $('learning-curve').hidden=true;$('learning-curve').removeAttribute('src');
   const result=model?.evaluation;
-  $('evaluation-notice').textContent=model?.mode==='own'?'Hasil held-out foto sendiri. Periksa jumlah buah, distribusi kelas, dan batas generalisasi.':'Hasil evaluasi. Periksa jumlah data uji dan batas generalisasi.';
+  $('evaluation-notice').textContent='Hasil evaluasi eksperimen. Periksa sumber gambar, jumlah data uji, dan batas generalisasi.';
   if(!model){$('evaluation-notice').textContent='Belum ada model terpilih.';return;}
-  const fields=[['Arsitektur',model.config.architecture+' CNN'],['Inisialisasi','Bobot acak; dari nol'],['Parameter',model.model_parameters.toLocaleString('id-ID')],['Epoch terbaik',model.best_epoch+' / '+model.epochs_run],['Ukuran input',model.config.image_size+' × '+model.config.image_size+' RGB'],['Validation accuracy',percent(model.validation.accuracy)],['Train bersih',percent(model.train_clean.accuracy)],['Direktori model',model.run],['Status','Belum tervalidasi untuk produksi']];
+  const cnn=model.best_epoch!=null;
+  const fields=[['Arsitektur',model.config.architecture+(cnn?' CNN':'')],['Inisialisasi',cnn?'Bobot acak; dari nol':'Backbone ImageNet beku + regresi logistik'],['Parameter',model.model_parameters.toLocaleString('id-ID')],...(cnn?[['Epoch terbaik',model.best_epoch+' / '+model.epochs_run]]:[]),['Ukuran input',model.config.image_size+' × '+model.config.image_size+' RGB'],...(model.validation?[['Validation accuracy',percent(model.validation.accuracy)]]:[]),...(model.train_clean?[['Train bersih',percent(model.train_clean.accuracy)]]:[]),['Direktori model',model.run],['Status','Belum tervalidasi untuk produksi']];
   $('model-details').replaceChildren(...fields.flatMap(([key,value])=>[el('dt',key),el('dd',value)]));
   if(!result){$('evaluation-notice').textContent+=' Evaluasi test belum tersedia.';return;}
   stats('eval-stats',[['TEST ACCURACY',percent(result.accuracy),result.n_images+' gambar test'],['MACRO F1',result.macro_f1.toFixed(3),'Rata-rata setara tiga kelas'],['TEST LOSS',result.loss.toFixed(3),'Cross-entropy setelah kalibrasi'],['KELOMPOK TEST',result.uncertainty.group_count,'Kelompok sedikit → estimasi tidak stabil']]);
@@ -69,7 +80,7 @@ function renderJob(job){
 async function pollJob(){try{renderJob(await request('/api/job'));}catch(error){$('train-message').textContent=error.message;}}
 async function refreshDashboard(){
   dashboard=await request('/api/dashboard');const data=dashboard.dataset;
-  stats('data-stats',[['FOTO SENDIRI',data.own_images,'Foto unik dalam inventaris'],['TERKONFIRMASI',data.approved,'Label & ID buah disetujui'],['PERLU REVIEW',data.unreviewed,'Belum masuk training nyata']]);
+  stats('data-stats',[['INVENTARIS',data.own_images,'Gambar unik dalam inventaris'],['TERKONFIRMASI',data.approved,'Label & ID buah disetujui'],['PERLU REVIEW',data.unreviewed,'Belum masuk training nyata']]);
   $('data-state').textContent=data.can_train?'Lolos pemeriksaan teknis':'Perlu melengkapi data';
   $('readiness').replaceChildren();
   const title=el('p',data.can_train?'Dataset lolos pemeriksaan teknis. Tetap tinjau kualitas dan keragaman buah.':'Training belum dapat dimulai.','review');$('readiness').append(title);
@@ -78,7 +89,7 @@ async function refreshDashboard(){
   table('readiness-counts',['Kelas','Foto disetujui','ID buah'],Object.entries(labels).map(([key,name])=>[name,data.class_counts[key],data.groups_per_class[key]]));
   renderEvaluation(dashboard.model);renderJob(dashboard.job);
   modelLoaded=!!dashboard.model;
-  $('status').textContent=modelLoaded?(dashboard.model.mode==='own'?'Model foto sendiri dimuat. Periksa hasil evaluasi sebelum menggunakan prediksi.':'Model dimuat. Periksa hasil evaluasi sebelum menggunakan prediksi.'):'Belum ada model. Anda dapat mengimpor foto dan melengkapi label.';
+  $('status').textContent=modelLoaded?'Model dimuat. Periksa hasil evaluasi sebelum menggunakan prediksi.':'Belum ada model. Anda dapat mengimpor foto dan melengkapi label.';
   $('predict').disabled=!modelLoaded||!$('upload').files.length;
 }
 $('refresh').onclick=async()=>{try{await refreshDashboard();}catch(error){$('train-message').textContent=error.message;}};

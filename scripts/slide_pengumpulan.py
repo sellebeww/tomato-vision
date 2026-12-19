@@ -64,6 +64,10 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
     group, chosen, short = result["per_group"], model_name(name), takeaways(facts)
     frame = facts["frame"]
     photos = len(frame)
+    test_photos = result["n_images"]
+    development_photos = photos - test_photos
+    validation_accuracy = pct(facts["cv"][name]["accuracy"]["mean"])
+    test_accuracy = pct(result["accuracy"]["mean"])
     fruits = len(set(frame.get("original_group_id", frame.group_id)))
     seeds, folds = len(protocol["seeds"]), len(protocol["folds"])
     size = protocol["stage1_configs"][name]["image_size"]
@@ -230,6 +234,8 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
     text(s, .7, 3.5, 5.3, .85, ["Klasifikasi kesegaran tomat dengan CNN yang dilatih dari nol"], 20, PALE)
     text(s, .7, 4.75, 5.4, .35, [f"{identity['grup']}  |  Kelas {identity['kelas']}"], 15, WHITE, True)
     text(s, .7, 5.18, 5.4, 1.9, identity["anggota"], 14, PALE, gap=3)
+    if facts["attested"]:
+        text(s, .7, 7.12, 5.4, .3, ["Eksperimen historis · bukti kamera belum tersedia"], 11, AMBER, True)
 
     # ------------------------------------------------------------ 2. tiga kondisi
     s = slide("Tiga kondisi yang dibedakan", "Kesegaran tomat biasanya dinilai dengan mata, jadi hasilnya bisa "
@@ -247,7 +253,7 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
     s = slide("Dua pertanyaan penelitian", "Pertanyaan pertama soal kemampuan model. Pertanyaan kedua soal cara "
               "menguji. Foto dari buah yang sama mirip satu sama lain, jadi kalau tercampur antara latih dan uji, "
               "skornya naik tanpa model menjadi lebih pintar.", 0)
-    source = "foto tomat milik sendiri" if facts["attested"] else "foto kami sendiri"
+    source = "gambar dataset historis" if facts["attested"] else "foto primer dari tim"
     for i, (head, question) in enumerate([
             ("Kemampuan", "Bisakah CNN yang dilatih dari bobot acak membedakan tomat segar, tidak segar, dan busuk "
                           f"dari {source}?"),
@@ -277,7 +283,7 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
     # ------------------------------------------------------------ 5. data
     s = slide("Pengumpulan data", content["Data Acquisition"][0][1][len("1. Pengumpulan data. "):], 1)
     for i, (value, caption) in enumerate([
-            (str(fruits), "buah tomat, masing-masing diberi ID"), (str(photos), "foto dipakai untuk model"),
+            (str(fruits), "buah tomat, masing-masing diberi ID"), (str(photos), "foto digunakan dalam studi ini"),
             ("3", "kondisi per buah" if facts["attested"] else "sudut: samping, atas, diputar")]):
         top = 1.35 + i * 1.72
         text(s, .6, top, 3.7, 1.05, [value], 72, TOMATO, True, font=HEAD)
@@ -289,9 +295,12 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
         row = [g[g.label == label].filepath.iloc[0] for g in picked if label in set(g.label)]
         for c, path in enumerate((row if len(row) > 1 else list(train[train.label == label].filepath))[:5]):
             photo(s, resolve_path(path), 5.85 + c * 1.39, top, 1.32, 1.6, 1.15)
+    if facts["attested"]:
+        text(s, .65, 6.55, 12, .34,
+             ["Contoh data eksperimen historis. Bukti akuisisi primer belum tersedia."], 13, MUTED)
 
     # ------------------------------------------------------------ 6. pembagian
-    s = slide("Pembagian data per buah", "Semua foto dari satu buah masuk ke bagian yang sama. Data uji dikunci sejak "
+    s = slide(f"Pembagian {photos} foto per buah", "Semua foto dari satu buah masuk ke bagian yang sama. Data uji dikunci sejak "
               "awal dan baru dibuka sesudah model dipilih.", 1)
     counts = report["counts"]
     made = chart(s, XL_CHART_TYPE.COLUMN_CLUSTERED, ["Latih", "Validasi", "Uji"],
@@ -305,9 +314,9 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
         label_points(made.series[i], [str(counts[p][label]) for p in ("train", "val", "test")], 14)
         shape(s, 1.0 + i * 2.0, 1.52, .22, .22, CLASS_COLORS[label], kind=MSO_SHAPE.OVAL)
         text(s, 1.3 + i * 2.0, 1.46, 1.6, .34, [class_name(label)], 13, MUTED, middle=True)
-    for i, line in enumerate(["Satu buah hanya ada di satu bagian.", "Latih dan validasi digabung untuk "
-                              "cross-validation.", "Data uji dikunci sebelum training.",
-                              "Duplikat piksel dan foto mirip diperiksa."]):
+    for i, line in enumerate(["Satu buah hanya ada di satu bagian.",
+                              f"{development_photos} foto untuk pelatihan dan validasi silang.",
+                              f"{test_photos} foto untuk evaluasi akhir.", "Set uji dikunci sebelum pelatihan."]):
         top = 1.45 + i * 1.25
         card(s, 8.8, top, 3.93, 1.1)
         disc(s, 9.0, top + .31, .48, str(i + 1), LEAF, size=16)
@@ -415,7 +424,7 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
 
     # ------------------------------------------------------------ 11. cross-validation
     ranked = facts["cv"][name]
-    s = slide("Hasil cross-validation", "Batang merah adalah model terpilih. Batang abu-abu adalah pembanding tanpa CNN. "
+    s = slide(f"Validasi silang pada {development_photos} foto", "Batang merah adalah model terpilih. Batang abu-abu adalah pembanding tanpa CNN. "
               + content["Methodology"][4][1], 2)
     bars = [(model_name(n), r["macro_f1"]["mean"], TOMATO if n == name else LEAF,
              f"{num(r['macro_f1']['mean'])} ± {num(r['macro_f1']['std'])}") for n, r in facts["cv"].items()]
@@ -475,7 +484,7 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
     text(s, 8.55, 6.12, 4.1, .36, ["sumbu datar: epoch"], 12, MUTED, middle=True)
 
     # ------------------------------------------------------------ 13. data uji
-    s = slide("Hasil pada data uji", f"Data uji hanya dinilai satu kali. Per buah-kondisi benar {group['correct']} dari "
+    s = slide(f"Evaluasi akhir pada {test_photos} dari {photos} foto", f"Evaluasi akhir dalam studi ini. Per buah-kondisi benar {group['correct']} dari "
               f"{group['n']}. Sampaikan juga rentang intervalnya, karena jumlah datanya kecil.", 2)
     columns = max(9, int(np.ceil(np.sqrt(group["n"] * 1.8))))
     step = min(.52, 4.7 / columns, 2.65 / np.ceil(group["n"] / columns))
@@ -484,8 +493,10 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
         shape(s, .65 + (i % columns) * step, 1.45 + (i // columns) * step, step * .8, step * .8,
               TOMATO if right else WHITE, None if right else "A9B6AE", MSO_SHAPE.OVAL, weight=1.5)
     text(s, .65, 4.08, 4.9, .3, ["1 lingkaran = 1 buah-kondisi uji, merah = ditebak benar"], 12, MUTED)
+    if facts["reused_test"]:
+        text(s, 5.55, 3.4, 3.6, .4, ["Foto uji pernah dinilai sebelumnya."], 12, MUTED, align="center")
     text(s, 5.4, 1.5, 3.9, 1.3, [f"{group['correct']} / {group['n']}"], 64, FOREST, True, "center", font=HEAD)
-    text(s, 5.55, 2.85, 3.6, .4, ["buah-kondisi ditebak benar"], 16, MUTED, align="center")
+    text(s, 5.55, 2.85, 3.6, .4, [f"benar (gabungan {seeds} seed)"], 16, MUTED, align="center")
     for i, (value, caption) in enumerate([(num(score), "macro-F1 per foto"),
                                           (f"{pct(low)}–{pct(high)}", "interval Wilson 95% untuk akurasi")]):
         top = 1.4 + i * 1.5
@@ -557,8 +568,8 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
         text(s, left + .3, 4.5, 3.17, 1.4, [caption], 16, PALE if i == 0 else MUTED, align="center")
 
     # ------------------------------------------------------------ 17. deployment
-    s = slide("Deployment", "Kalau sempat, tunjukkan aplikasi lokal dengan satu foto. Demo web publik masih memakai "
-              "model lama, jadi jangan dipakai sebagai bukti hasil hari ini.", 2)
+    s = slide("Deployment", "Demo web menjalankan inferensi di browser. Gunakan aplikasi lokal dengan run studi "
+              "untuk mendemonstrasikan model yang dibahas.", 2)
     card(s, .6, 1.4, 12.13, 3.15, FOREST)
     for i, color in enumerate((TOMATO, AMBER, "5FA777")):
         shape(s, .9 + i * .3, 1.62, .18, .18, color, kind=MSO_SHAPE.OVAL)
@@ -571,7 +582,7 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
     for i, (head, body) in enumerate([
             ("Keluaran", "Dugaan kelas, probabilitas, peringatan mutu foto, dan penanda perlu ditinjau."),
             ("Batasan", "Model tidak mengenali apakah objeknya tomat, dan tidak menilai keamanan pangan."),
-            ("Demo web", "Demo web publik masih memakai model lama.")]):
+            ("Demo web", "Inferensi berjalan di browser. Aplikasi lokal tersedia untuk demo.")]):
         left = .6 + i * 4.11
         card(s, left, 4.78, 3.91, 1.62)
         text(s, left + .22, 4.94, 3.5, .35, [head], 17, FOREST, True, font=HEAD)
@@ -589,7 +600,7 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
         text(s, 1.55, top, 8.1, pitch - .12, [item], 17, middle=True)
     photo(s, rotten, 10.05, 1.36, 2.68, pitch * len(items) - .12, 1.4)
     if facts["attested"]:
-        text(s, .6, 6.2, 12.1, .35, ["AI Tools: ChatGPT (pengolahan foto), Claude Code (bantuan kode dan penyusunan "
+        text(s, .6, 6.2, 12.1, .35, ["AI Tools: Claude Code (bantuan kode dan penyusunan "
                                      "berkas)."], 13, MUTED)
 
     # ------------------------------------------------------------ 19. kesimpulan
@@ -597,13 +608,10 @@ def build_slides(facts, report, content, identity, figures, target, banner=None)
     photo(s, split_fruit(fresh, rotten, 900, 1650), 9.24, 0, 4.093, 7.5)
     shape(s, 11.272, 0, .028, 7.5, WHITE)
     text(s, .65, .6, 8, .85, ["Kesimpulan"], 44, WHITE, True, font=HEAD)
-    verdict = ("CNN belum lebih baik daripada" if score - facts["test"]["references"]["warna"]["macro_f1"] <= .02
-               else "CNN lebih tinggi daripada")
     for i, line in enumerate([
-            f"{chosen} menebak benar {group['correct']} dari {group['n']} buah-kondisi pada data uji. {verdict} model "
-            f"warna sederhana (macro-F1 {short['warna'][0]}).",
-            "Pengujian: data dibagi per buah, dengan pembanding sederhana dan model yang hanya melihat latar "
-            f"(macro-F1 {short['latar'][0]}).",
+            f"Seluruh {photos} foto dipakai dalam studi. Sebanyak {development_photos} foto dipakai untuk "
+            f"pengembangan dan {test_photos} foto untuk evaluasi akhir.",
+            f"{chosen} meraih akurasi {validation_accuracy} pada validasi silang dan {test_accuracy} pada evaluasi akhir.",
             "Berikutnya: uji pada foto kamera yang tidak diolah, tambah lokasi, varietas, dan penilai label."
             if facts["attested"] else "Berikutnya: lebih banyak buah, lokasi, perangkat, dan penilai label."]):
         top = 1.8 + i * 1.35

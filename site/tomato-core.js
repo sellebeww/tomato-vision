@@ -128,7 +128,7 @@
   }
 
   // ---- Network: executes the exported graph (src/export_web.py, format tomato-vision-graph/2) ----
-  const SUPPORTED_OPS = new Set(['input', 'relu', 'softmax', 'conv', 'sepconv', 'affine', 'groupnorm', 'add', 'maxpool', 'gap', 'dense']);
+  const SUPPORTED_OPS = new Set(['input', 'relu', 'softmax', 'conv', 'sepconv', 'dwconv', 'pad', 'rescale', 'affine', 'groupnorm', 'add', 'maxpool', 'gap', 'dense']);
 
   function createModel(spec, weightsBuffer) {
     if (spec.format !== 'tomato-vision-graph/2') throw new Error('Format model tidak dikenal.');
@@ -200,6 +200,34 @@
     return { data: out, h: oh, w: ow, c: cout };
   }
 
+  // Depthwise convolution (MobileNetV2): one k x k filter per channel, BatchNorm already folded into weights/bias.
+  function dwconv(t, node, W) {
+    const { k, stride: s, cin: c } = node;
+    const [pt, oh] = padding(t.h, k, s, node.padding), [pl, ow] = padding(t.w, k, s, node.padding);
+    const out = new Float32Array(oh * ow * c), input = t.data;
+    for (let oy = 0; oy < oh; oy++) for (let ox = 0; ox < ow; ox++) {
+      const op = (oy * ow + ox) * c;
+      if (node.b !== null) for (let ch = 0; ch < c; ch++) out[op + ch] = W[node.b + ch];
+      for (let ky = 0; ky < k; ky++) {
+        const iy = oy * s + ky - pt;
+        if (iy < 0 || iy >= t.h) continue;
+        for (let kx = 0; kx < k; kx++) {
+          const ix = ox * s + kx - pl;
+          if (ix < 0 || ix >= t.w) continue;
+          const ip = (iy * t.w + ix) * c, wp = node.dw + (ky * k + kx) * c;
+          for (let ch = 0; ch < c; ch++) out[op + ch] += input[ip + ch] * W[wp + ch];
+        }
+      }
+    }
+    return { data: out, h: oh, w: ow, c };
+  }
+
+  function zeroPad(t, node) {
+    const h = t.h + node.top + node.bottom, w = t.w + node.left + node.right, c = t.c, out = new Float32Array(h * w * c);
+    for (let y = 0; y < t.h; y++) out.set(t.data.subarray(y * t.w * c, (y + 1) * t.w * c), ((y + node.top) * w + node.left) * c);
+    return { data: out, h, w, c };
+  }
+
   function groupNorm(t, node, W) {
     const { c } = t, g = node.groups, cg = c / g, n = t.h * t.w, out = new Float32Array(t.data.length);
     for (let group = 0; group < g; group++) {
@@ -251,6 +279,9 @@
         case 'softmax': y = { ...a, data: softmaxInPlace(Float32Array.from(a.data)) }; break;
         case 'conv': y = conv(a, node, W); break;
         case 'sepconv': y = sepconv(a, node, W); break;
+        case 'dwconv': y = dwconv(a, node, W); break;
+        case 'pad': y = zeroPad(a, node); break;
+        case 'rescale': { const d = new Float32Array(a.data.length); for (let i = 0; i < d.length; i++) d[i] = a.data[i] * node.factor + node.offset; y = { ...a, data: d }; break; }
         case 'groupnorm': y = groupNorm(a, node, W); break;
         case 'affine': {
           const d = new Float32Array(a.data.length);
@@ -412,7 +443,7 @@
     const probs = scaled[0], idx = argmax(probs);
     const quality = assessQuality(x, size);
     const decision = reviewDecision(probs, raw[0], scaled.map(argmax), quality, spec.confidence_threshold);
-    return { label: spec.classes[idx], confidence: probs[idx],
+    return { label: spec.classes[idx], confidence: probs[idx], freshness_index: freshnessIndex(spec.classes, probs),
              probabilities: Object.fromEntries(spec.classes.map((c, i) => [c, probs[i]])),
              raw_probabilities: Object.fromEntries(spec.classes.map((c, i) => [c, raw[0][i]])),
              quality, ...decision, calibration: spec.calibration, mode: spec.mode,
@@ -421,12 +452,40 @@
              _raw_views: raw };
   }
 
+  /** Ordinal index 0-100: 100 x (P fresh + 0.5 x P not-fresh). Derived from the probabilities, not a physical measurement. */
+  function freshnessIndex(classes, probs) {
+    const p = name => { const i = classes.indexOf(name); return i < 0 ? 0 : probs[i]; };
+    return 100 * (p('segar') + 0.5 * p('tidak_segar'));
+  }
+
+  /** Occlusion map: how far P(predicted class) falls when each grid cell is hidden behind gray. Positive = the cell supports the class.
+   *  grid*grid extra forward passes; onStep(done, total) after each. */
+  function focusMap(model, tensor, grid, onStep) {
+    const { spec } = model, size = spec.input_size, g = grid || 5;
+    const x = new Float32Array(tensor.length);
+    for (let i = 0; i < tensor.length; i++) x[i] = tensor[i] / 255;
+    const base = temperatureScale(forward(model, x), spec.temperature), target = argmax(base);
+    const gray = (spec.pad_color === undefined ? 127 : spec.pad_color) / 255, drops = new Float32Array(g * g);
+    for (let cy = 0; cy < g; cy++) for (let cx = 0; cx < g; cx++) {
+      const y0 = Math.round(cy * size / g), y1 = Math.round((cy + 1) * size / g), x0 = Math.round(cx * size / g), x1 = Math.round((cx + 1) * size / g);
+      const view = Float32Array.from(x);
+      for (let y = y0; y < y1; y++) for (let xx = x0; xx < x1; xx++) for (let c = 0; c < 3; c++) view[(y * size + xx) * 3 + c] = gray;
+      drops[cy * g + cx] = base[target] - temperatureScale(forward(model, view), spec.temperature)[target];
+      if (onStep) onStep(cy * g + cx + 1, g * g);
+    }
+    return { grid: g, target: spec.classes[target], base_probability: base[target], drops, tensor };
+  }
+
+  function focusPixels(model, pixels, width, height, channels, grid, onStep) {
+    return focusMap(model, letterbox(pixels, width, height, channels, model.size, model.spec.pad_color), grid, onStep);
+  }
+
   /** rgba/rgb: decoded pixels at full resolution. */
   function predictPixels(model, pixels, width, height, channels, onView) {
     const tensor = letterbox(pixels, width, height, channels, model.size, model.spec.pad_color);
     return predictTensor(model, tensor, onView);
   }
 
-  return { createModel, forward, letterbox, SUPPORTED_OPS, resizeBilinear, predictTensor, predictPixels,
+  return { createModel, forward, letterbox, SUPPORTED_OPS, resizeBilinear, predictTensor, predictPixels, focusMap, focusPixels, freshnessIndex,
            assessQuality, reviewDecision, temperatureScale, pyRound };
 });

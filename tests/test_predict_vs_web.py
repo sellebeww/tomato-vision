@@ -72,6 +72,7 @@ class PredictMatchesWebTests(unittest.TestCase):
             self.assertNotIn("error", expected, name)
             self.assertEqual(row["label"], expected["label"], name)
             self.assertEqual(row["needs_review"], expected["needs_review"], name)
+            self.assertAlmostEqual(row["freshness_index"], expected["freshness_index"], delta=1.0, msg=name)
             self.assertEqual(row["review_reasons"], expected["review_reasons"], name)
             for cls, value in expected["probabilities"].items():
                 diff = abs(row["probabilities"][cls] - value)

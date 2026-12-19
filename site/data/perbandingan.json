@@ -1,0 +1,164 @@
+{
+  "n_foto": 300,
+  "n_grup": 100,
+  "ringkasan": "Dari 21 model, transfer learning (fitur ImageNet beku + regresi logistik) paling baik: macro-F1 0,74 sampai 0,79 untuk lima backbone, yang hampir sama. Model di demo (MobileNetV2 + data eksternal) 0,76. CNN dari nol terbaik (dengan augmentasi) 0,74, tanpa augmentasi hanya 0,21; model klasik terbaik 0,47.",
+  "model": [
+    {
+      "nama": "DenseNet121 + regresi logistik",
+      "keluarga": "transfer learning (fitur beku)",
+      "macro_f1": 0.7938528532166932,
+      "ci": [
+        0.7534313913101799,
+        0.8403418924612217
+      ],
+      "terpilih": false
+    },
+    {
+      "nama": "EfficientNetB0 + regresi logistik",
+      "keluarga": "transfer learning (fitur beku)",
+      "macro_f1": 0.7886277103969469,
+      "ci": [
+        0.7250649315739013,
+        0.8280623232843203
+      ],
+      "terpilih": false
+    },
+    {
+      "nama": "MobileNetV2 + regresi logistik",
+      "keluarga": "transfer learning (fitur beku)",
+      "macro_f1": 0.7791775390377204,
+      "ci": [
+        0.7410658229205167,
+        0.8265966113699185
+      ],
+      "terpilih": false
+    },
+    {
+      "nama": "ConvNeXt-Tiny + regresi logistik",
+      "keluarga": "transfer learning (fitur beku)",
+      "macro_f1": 0.774257372271852,
+      "ci": [
+        0.725342415100096,
+        0.8271143729926962
+      ],
+      "terpilih": false
+    },
+    {
+      "nama": "MobileNetV2 + regresi logistik + data eksternal",
+      "keluarga": "dipakai di demo",
+      "macro_f1": 0.7623918349813398,
+      "ci": [
+        0.7275535568178256,
+        0.8059633183465088
+      ],
+      "terpilih": true
+    },
+    {
+      "nama": "ResNet50 + regresi logistik",
+      "keluarga": "transfer learning (fitur beku)",
+      "macro_f1": 0.744603804252602,
+      "ci": [
+        0.7034182782893947,
+        0.7973299985775163
+      ],
+      "terpilih": false
+    },
+    {
+      "nama": "CNN dari nol (+ augmentasi)",
+      "keluarga": "CNN dari nol",
+      "macro_f1": 0.737455358343519,
+      "ci": [
+        0.6919930170873912,
+        0.7847178775522241
+      ],
+      "terpilih": false
+    },
+    {
+      "nama": "ConvNeXt-Tiny + SVM RBF",
+      "keluarga": "transfer learning (fitur beku)",
+      "macro_f1": 0.6811046222988711,
+      "ci": [
+        0.6280476489836431,
+        0.726168992219512
+      ],
+      "terpilih": false
+    },
+    {
+      "nama": "Random Forest",
+      "keluarga": "klasik (fitur warna)",
+      "macro_f1": 0.47410759408641345,
+      "ci": [
+        0.42502065581987536,
+        0.511116439014566
+      ],
+      "terpilih": false
+    },
+    {
+      "nama": "hanya melihat latar",
+      "keluarga": "acuan",
+      "macro_f1": 0.34599360257933215,
+      "ci": [
+        0.3292528897444409,
+        0.3808608426160436
+      ],
+      "terpilih": false
+    },
+    {
+      "nama": "tebak kelas terbanyak",
+      "keluarga": "acuan",
+      "macro_f1": 0.16666666666666666,
+      "ci": [
+        0.16666666666666666,
+        0.16666666666666666
+      ],
+      "terpilih": false
+    }
+  ],
+  "catatan": "Model yang dipakai di demo ditandai. 5 model teratas berselisih kurang dari 1 simpangan baku, jadi urutan di antaranya bukan bukti peringkat.",
+  "lintas_sumber": [
+    {
+      "uji": "Foto meja dari pihak lain",
+      "ukuran": "akurasi seimbang segar vs bukan segar",
+      "n": 648,
+      "hanya_foto_sendiri": 0.8740196078431373,
+      "sumber_baru": 0.8803921568627451,
+      "model_akhir": 0.9571078431372548
+    },
+    {
+      "uji": "Crop tomat busuk dari Roboflow",
+      "ukuran": "akurasi seimbang busuk vs bukan",
+      "n": 1248,
+      "hanya_foto_sendiri": 0.6108192207463808,
+      "sumber_baru": 0.5775390364340051,
+      "model_akhir": 0.8935111367100521
+    },
+    {
+      "uji": "Tomat kebun yang sehat",
+      "ukuran": "tidak dituduh rusak",
+      "n": 244,
+      "hanya_foto_sendiri": 0.48360655737704916,
+      "sumber_baru": 0.9549180327868853,
+      "model_akhir": 1.0
+    }
+  ],
+  "batas": [
+    "Data: 300 foto dari 100 buah (tiap buah 3 kondisi). Asal foto belum terverifikasi; skor adalah bukti eksperimen, bukan jaminan.",
+    "Skor dari validasi silang per buah (5 lipatan × 3 pengacakan; CNN dari nol hanya 1 pengacakan karena lambat dilatih). Tidak ada uji terkunci yang bersih.",
+    "Tambahan 3104 gambar dari 3 dataset publik (CC BY 4.0) berlabel lain: kematangan dan segar/busuk, bukan skala tiga tingkat. Label itu dipetakan sebagai asumsi dan dilatih sebagai himpunan (label parsial).",
+    "Angka “sumber baru” dihitung dengan melatih tanpa sumber itu. Angka model akhir memakai foto uji yang tidak ikut latih, tetapi dari sumber yang sudah dikenal. Dataset Khatun tidak punya ID buah, jadi blok 12 foto dipakai sebagai kelompok. Bila foto uji yang punya kembaran mirip di data latih dibuang, akurasi seimbang foto meja tetap 0,95–0,96, jadi optimisme dari pendekatan ini kecil.",
+    "Kelas “tidak segar” hanya punya contoh pasti dari foto sendiri; di sumber lain ia hanya muncul sebagai salah satu pilihan label “bukan segar”."
+  ],
+  "fokus": {
+    "n_gambar": 895,
+    "n_kotak": 4930,
+    "hit_rate": 0.16312849162011173,
+    "hit_rate_ci95": [
+      0.13966480446927373,
+      0.18994413407821228
+    ],
+    "peluang_acak": 0.11474860335195532,
+    "grid": 5,
+    "ringkas": "Di atas tebakan acak, tetapi tipis dan beresolusi kasar (sel 5×5), jadi peta ini alat bantu telaah, bukan bukti model memahami tomat."
+  },
+  "n_eksternal": 3104
+}

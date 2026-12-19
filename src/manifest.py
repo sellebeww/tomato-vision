@@ -176,7 +176,7 @@ def group_near_duplicates(df, distance=4):
     return result, pairs
 
 def prepare(mode="own", seed=42):
-    """mode "own": every approved photo in data/annotations.csv (229 photos)."""
+    """Mode 'own' reads approved images and adds their recorded provenance."""
     if mode != "own":
         raise ValueError("Unknown dataset mode")
     base = enrich(own_rows())

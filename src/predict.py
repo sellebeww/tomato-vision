@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 from src.config import CLASS_NAMES, MODELS_DIR, OUTPUTS_DIR, ExperimentConfig, resolve_path
 from src.preprocessing import load_image
-from src.evaluate import temperature_scale
+from src.evaluate import freshness_index, temperature_scale
 from src.quality import assess_quality, review_decision
 
 def selected_run():
@@ -48,7 +48,7 @@ def default_run():
 class Predictor:
     def __init__(self,run=None):
         import tensorflow as tf
-        self.run=resolve_path(run) if run else selected_run()
+        self.run=resolve_path(run) if run else default_run()
         self.meta=json.loads((self.run/"run.json").read_text())
         if self.meta["classes"]!=CLASS_NAMES:
             raise ValueError("Unsupported class order")
@@ -73,7 +73,7 @@ class Predictor:
         quality=assess_quality(x)
         decision=review_decision(probs,raw[0],probabilities.argmax(axis=1),quality,
                                  self.meta['mode'],self.review_threshold)
-        return {"label":CLASS_NAMES[idx],"confidence":confidence,
+        return {"label":CLASS_NAMES[idx],"confidence":confidence,"freshness_index":float(freshness_index(probs)),
                 "probabilities":dict(zip(CLASS_NAMES,map(float,probs))),
                 "raw_probabilities":dict(zip(CLASS_NAMES,map(float,raw[0]))),
                 "quality":quality,**decision,
@@ -119,7 +119,8 @@ def format_row(row,threshold):
         return f"{row['image']}\n  GAGAL: {row['error']}"
     names=" | ".join(f"{name} {row['probabilities'][name]:6.1%}" for name in CLASS_NAMES)
     status="PERLU TINJAUAN" if row["needs_review"] else "kandidat (bukan jaminan)"
-    lines=[row["image"],f"  Dugaan      : {row['label']} ({row['confidence']:.1%}) -> {status}",f"  Probabilitas: {names}"]
+    lines=[row["image"],f"  Dugaan      : {row['label']} ({row['confidence']:.1%}) -> {status}",f"  Probabilitas: {names}",
+           f"  Indeks kesegaran: {row['freshness_index']:.0f} / 100 (turunan probabilitas, bukan ukuran fisik)"]
     lines.extend(f"  - {reason}" for reason in row["review_reasons"])
     return "\n".join(lines)
 

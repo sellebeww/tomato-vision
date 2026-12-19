@@ -1,7 +1,7 @@
 {
-  "default": "baseline_augmented",
+  "default": "mobilenet_v2_lr",
   "models": [
-    "baseline_augmented"
+    "mobilenet_v2_lr"
   ],
   "note": "Same Keras network that the web demo exports (see site/model_info.json)."
 }

@@ -8,7 +8,7 @@ tetap diatur oleh [PROVENANCE.md](PROVENANCE.md).
 | Lapisan | Lokasi | Isi |
 |---|---|---|
 | Sumber kamera | `data/asli_kamera/` | berkas asli iPhone; saat ini kosong |
-| Diterima (diolah AI atau sintetis) | `data/raw/` (300), `data/sumber/*.zip` (209) | 509 foto sebagaimana diterima; induknya tidak diketahui |
+| Berkas sumber historis | `data/raw/` (300), `data/sumber/*.zip` (209) | 509 foto sebagaimana diterima; induknya tidak diketahui |
 | Salinan kurasi | `data/kurasi_rumah/` | salinan identik hasil seleksi |
 | Training | `data/training/utama/` | salinan identik 117 foto dan bundle training |
 

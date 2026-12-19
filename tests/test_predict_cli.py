@@ -127,6 +127,13 @@ class PredictCliTests(unittest.TestCase):
                 with self.assertRaisesRegex(FileNotFoundError, "Tidak ada model"):
                     predict.default_run()
 
+    def test_predictor_without_run_uses_default_run(self):
+        # the local app calls Predictor() with no run; it must load the release model, not selected_run
+        with tempfile.TemporaryDirectory() as tmp:
+            run = make_run(Path(tmp))
+            with patch.object(predict, "default_run", return_value=run), patch.object(predict, "selected_run", side_effect=AssertionError):
+                self.assertEqual(predict.Predictor().run, run)
+
 
 if __name__ == "__main__":
     unittest.main()

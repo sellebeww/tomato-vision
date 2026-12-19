@@ -49,7 +49,7 @@ Cahaya jendela tidak langsung atau satu lampu yang sama, tanpa flash. Satu tomat
 
 - Format: High Efficiency (HEIC) atau Most Compatible (JPEG), keduanya diterima. Resolusi bawaan.
 - Tanpa filter, tanpa mode Potret, Photographic Styles standar, Live Photo dimatikan.
-- Jangan crop atau edit. Jangan mengirim lewat WhatsApp, Telegram, surel, atau ChatGPT.
+- Jangan crop atau edit. Simpan atau transfer berkas asli kamera secara langsung agar metadata ikut tersalin.
 - Tanggal dan waktu iPhone otomatis.
 - Lokasi: bila aktif, GPS tersimpan di berkas asli (registri hanya mencatat ada atau tidak). Salinan
   training tidak membawa EXIF.

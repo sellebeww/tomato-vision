@@ -1,0 +1,456 @@
+"""Slide presentasi revisi (studi perbandingan model), gaya sama dengan scripts.slide_pengumpulan.
+
+Dipanggil oleh scripts.pengumpulan_perbandingan; semua angka dibaca dari artefak studi dan notebook.
+"""
+import io
+
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+
+from scripts.buat_pengumpulan import CRITERIA, class_name, num, pct, sign
+from scripts.pengumpulan_perbandingan import DEMO_NAME, DEMO_URL, FAMILIES, limitations, model_label
+from scripts.slide_pengumpulan import (AMBER, CLASS_COLORS, FOREST, HEAD, INK, LEAF, LINE, MIST, MONO, MUTED, PALE, ROT,
+                                       TOMATO, WHITE, split_fruit, stream)
+from src.config import CLASS_NAMES, resolve_path
+
+STAGES = ("Masalah", "Data & model", "Hasil")
+FAMILY_FILL = {"acuan": "B7C2BB", "klasik": AMBER, "transfer": LEAF, "cnn_dari_nol": "1D2B44"}
+
+
+def build_slides(facts, s, content, identity, figure, focus, target):
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.dml.color import RGBColor
+    from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
+    from pptx.oxml.ns import qn
+    from pptx.util import Inches, Pt
+
+    deck = Presentation()
+    deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+    rgb = RGBColor.from_string
+    frame, demo, tests = facts["frame"], s["demo"], s["tests"]
+    group = sorted(frame.group_id.unique())[40]
+    hero = {c: resolve_path(frame[(frame.group_id == group) & (frame.label == c)].filepath.iloc[0]) for c in CLASS_NAMES}
+    fresh, tired, rotten = (hero[c] for c in CLASS_NAMES)
+
+    # ------------------------------------------------------------ alat gambar
+    def shape(sl, left, top, width, height, fill=None, line=None, kind=MSO_SHAPE.RECTANGLE, radius=None, weight=1):
+        made = sl.shapes.add_shape(kind, Inches(left), Inches(top), Inches(width), Inches(height))
+        if fill:
+            made.fill.solid()
+            made.fill.fore_color.rgb = rgb(fill)
+        else:
+            made.fill.background()
+        if line:
+            made.line.color.rgb, made.line.width = rgb(line), Pt(weight)
+        else:
+            made.line.fill.background()
+        made.shadow.inherit = False
+        if radius is not None:
+            made.adjustments[0] = radius
+        return made
+
+    def card(sl, left, top, width, height, fill=MIST, line=None):
+        return shape(sl, left, top, width, height, fill, line, MSO_SHAPE.ROUNDED_RECTANGLE, min(.5, .14 / min(width, height)))
+
+    def text(sl, left, top, width, height, lines, size=18, color=INK, bold=False, align=None, gap=6, middle=False,
+             font=None, italic=False):
+        box = sl.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
+        area = box.text_frame
+        area.word_wrap, area.auto_size = True, MSO_AUTO_SIZE.NONE
+        area.margin_left = area.margin_right = Inches(.04)
+        area.margin_top = area.margin_bottom = 0
+        if middle:
+            area.vertical_anchor = MSO_ANCHOR.MIDDLE
+        for i, line in enumerate(lines):
+            p = area.paragraphs[0] if i == 0 else area.add_paragraph()
+            p.text, p.space_after = line, Pt(0 if i == len(lines) - 1 else gap)
+            p.font.size, p.font.bold, p.font.italic = Pt(size), bold, italic
+            p.font.color.rgb = rgb(color)
+            if font:
+                p.font.name = font
+            if align:
+                p.alignment = {"center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}[align]
+        return box
+
+    def photo(sl, source, left, top, width, height, zoom=1.0, round_=False, line=None, weight=2.5):
+        image = source if isinstance(source, Image.Image) else Image.open(source).convert("RGB")
+        crop_w, crop_h = int(image.width / zoom), int(image.height / zoom)
+        image = image.crop(((image.width - crop_w) // 2, (image.height - crop_h) // 2,
+                            (image.width + crop_w) // 2, (image.height + crop_h) // 2))
+        made = sl.shapes.add_picture(stream(ImageOps.fit(image, (int(220 * width), int(220 * height)), Image.LANCZOS)),
+                                     Inches(left), Inches(top), Inches(width), Inches(height))
+        if round_:
+            made.auto_shape_type = MSO_SHAPE.OVAL
+        if line:
+            made.line.color.rgb, made.line.width = rgb(line), Pt(weight)
+        return made
+
+    def figure_image(sl, path, left, top, width=None, height=None):
+        """Grafik matplotlib apa adanya (rasio dipertahankan)."""
+        with Image.open(path) as image:
+            ratio = image.height / image.width
+        width = width or height / ratio
+        height = height or width * ratio
+        data = io.BytesIO(path.read_bytes())
+        return sl.shapes.add_picture(data, Inches(left), Inches(top), Inches(width), Inches(height))
+
+    def pill(sl, left, top, width, label, fill, color=WHITE, size=14, height=.4):
+        shape(sl, left, top, width, height, fill, kind=MSO_SHAPE.ROUNDED_RECTANGLE, radius=.5)
+        text(sl, left, top, width, height, [label], size, color, True, "center", middle=True)
+
+    def disc(sl, left, top, diameter, label, fill=TOMATO, color=WHITE, size=20):
+        shape(sl, left, top, diameter, diameter, fill, kind=MSO_SHAPE.OVAL)
+        text(sl, left - .1, top, diameter + .2, diameter, [label], size, color, True, "center", middle=True, font=HEAD)
+
+    def tracker(sl, stage):
+        left = .6
+        for i, (label, path) in enumerate(zip(STAGES, (fresh, tired, rotten))):
+            on = i == stage
+            diameter = .5 if on else .36
+            photo(sl, path, left, 7.1 - diameter / 2, diameter, diameter, 1.9, True, TOMATO if on else LINE,
+                  2.25 if on else 1)
+            width = 1.45 if i == 1 else 1.0
+            text(sl, left + diameter + .08, 6.93, width, .34, [label], 11, INK if on else MUTED, on, middle=True)
+            left += diameter + width + .3
+
+    def slide(title=None, notes="", stage=None, dark=False):
+        sl = deck.slides.add_slide(deck.slide_layouts[6])
+        sl.background.fill.solid()
+        sl.background.fill.fore_color.rgb = rgb(FOREST if dark else WHITE)
+        if title:
+            text(sl, .56, .42, 12.2, .72, [title], 32, WHITE if dark else FOREST, True, middle=True, font=HEAD)
+        if stage is not None:
+            tracker(sl, stage)
+            text(sl, 8.0, 6.93, 4.15, .34, [f"Tomato Vision  ·  {identity['grup']}"], 11, MUTED, align="right", middle=True)
+        if len(deck.slides) > 1 and not dark:
+            text(sl, 12.25, 6.93, .55, .34, [str(len(deck.slides))], 12, MUTED, True, "right", middle=True)
+        sl.notes_slide.notes_text_frame.text = notes
+        element = sl._element.makeelement(qn("p:transition"), {"spd": "med"})
+        element.append(element.makeelement(qn("p:fade"), {}))
+        sl._element.find(qn("p:clrMapOvr")).addnext(element)
+        return sl
+
+    def table(sl, headers, rows, left, top, widths, size=13, row=.4, highlight=None):
+        made = sl.shapes.add_table(len(rows) + 1, len(headers), Inches(left), Inches(top), Inches(sum(widths)),
+                                   Inches(row * (len(rows) + 1))).table
+        for c, width in enumerate(widths):
+            made.columns[c].width = Inches(width)
+        for r, values in enumerate([headers, *rows]):
+            for c, value in enumerate(values):
+                cell = made.cell(r, c)
+                cell.text = str(value)
+                cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+                cell.margin_top = cell.margin_bottom = Inches(.02)
+                cell.fill.solid()
+                marked = highlight is not None and r - 1 == highlight
+                cell.fill.fore_color.rgb = rgb(FOREST if r == 0 else "FBE3DF" if marked else MIST if r % 2 else WHITE)
+                font = cell.text_frame.paragraphs[0].font
+                font.size, font.bold, font.color.rgb = Pt(size), r == 0 or marked, rgb(WHITE if r == 0 else INK)
+
+    def bar_chart(sl, categories, values, colors, labels, left, top, width, height, size=12, maximum=1.0):
+        data = CategoryChartData()
+        data.categories = categories
+        data.add_series("Skor", values)
+        made = sl.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(left), Inches(top), Inches(width), Inches(height),
+                                   data).chart
+        made.has_legend = made.has_title = False
+        made.font.size, made.font.color.rgb = Pt(size), rgb(INK)
+        made.category_axis.reverse_order = True
+        made.category_axis.format.line.color.rgb = rgb(LINE)
+        made.value_axis.visible = False
+        made.value_axis.has_major_gridlines = False
+        made.value_axis.minimum_scale, made.value_axis.maximum_scale = 0, maximum
+        made.plots[0].gap_width = 35
+        for i, (color, label) in enumerate(zip(colors, labels)):
+            point = made.series[0].points[i]
+            point.format.fill.solid()
+            point.format.fill.fore_color.rgb = rgb(color)
+            data_label = point.data_label
+            data_label.text_frame.text = label
+            data_label.position = XL_LABEL_POSITION.OUTSIDE_END
+            run = data_label.text_frame.paragraphs[0].runs[0].font
+            run.size, run.bold, run.color.rgb = Pt(size), True, rgb(INK)
+        return made
+
+    # ------------------------------------------------------------ 1. sampul
+    sl = slide(dark=True, notes="Selamat pagi. Kami mempresentasikan revisi Tomato Vision: perbandingan model untuk menilai "
+                                "kesegaran tomat dari foto. Perkenalkan anggota kelompok.")
+    photo(sl, split_fruit(fresh, rotten, 1500, 1650), 6.5, 0, 6.833, 7.5)
+    shape(sl, 9.903, 0, .028, 7.5, WHITE)
+    pill(sl, 8.35, 6.6, 1.25, "SEGAR", TOMATO)
+    pill(sl, 10.25, 6.6, 1.25, "BUSUK", ROT)
+    text(sl, .7, .75, 5.6, .35, ["IS794 DEEP LEARNING  ·  " + identity["tahap"] + " · REVISI"], 12, AMBER, True)
+    text(sl, .65, 1.25, 5.8, 2.1, ["Tomato", "Vision"], 66, WHITE, True, gap=0, font=HEAD)
+    text(sl, .7, 3.45, 5.5, 1.0, ["Perbandingan fitur klasik, CNN dari nol, dan transfer learning untuk kesegaran tomat"],
+         19, PALE)
+    text(sl, .7, 4.75, 5.4, .35, [f"{identity['grup']}  |  Kelas {identity['kelas']}"], 15, WHITE, True)
+    text(sl, .7, 5.18, 5.4, 1.9, identity["anggota"], 14, PALE, gap=3)
+
+    # ------------------------------------------------------------ 2. tiga kondisi
+    sl = slide("Tiga kondisi yang dibedakan", "Kesegaran biasanya dinilai dengan mata. Kami membaginya menjadi tiga "
+               "kondisi dengan kriteria tertulis. Tiga foto ini berasal dari satu buah yang sama.", 0)
+    for i, label in enumerate(CLASS_NAMES):
+        left = .6 + i * 4.18
+        photo(sl, hero[label], left, 1.4, 3.77, 3.9, 1.35)
+        pill(sl, left + .75, 5.08, 2.27, class_name(label).upper(), CLASS_COLORS[label], size=16, height=.46)
+        text(sl, left, 5.72, 3.77, .75, [CRITERIA[label]], 15, MUTED, align="center")
+        if i < 2:
+            shape(sl, left + 3.84, 3.15, .27, .4, AMBER, kind=MSO_SHAPE.CHEVRON)
+
+    # ------------------------------------------------------------ 3. pertanyaan
+    sl = slide("Dua pertanyaan penelitian", "Versi awal hanya menguji CNN dari nol. Revisi ini membandingkan tiga keluarga "
+               "model dan menguji apakah hasilnya bertahan di foto tomat dari sumber lain.", 0)
+    for i, (head, question) in enumerate([
+            ("Keluarga model", "Model mana yang paling baik membedakan segar, tidak segar, dan busuk dari 300 foto, bila "
+                               "foto satu buah selalu berada di satu fold?"),
+            ("Sumber lain", "Seberapa jauh hasilnya bertahan pada foto tomat dari dataset pihak lain yang tidak ikut "
+                            "dilatih?")]):
+        top = 1.45 + i * 2.6
+        card(sl, .6, top, 7.8, 2.35)
+        text(sl, .85, top, 1.2, 2.35, [str(i + 1)], 88, TOMATO, True, "center", middle=True, font=HEAD)
+        text(sl, 2.35, top + .32, 5.7, .35, [head.upper()], 13, LEAF, True)
+        text(sl, 2.35, top + .75, 5.75, 1.4, [question], 21)
+    photo(sl, tired, 8.95, 1.45, 3.78, 4.95, 1.2)
+
+    # ------------------------------------------------------------ 4. studi terdahulu
+    sl = slide("Studi terdahulu", "Angka karya lain tidak dibandingkan langsung karena data dan protokolnya berbeda.", 0)
+    related = next(b for b in content["Literature Study"] if b[0] == "table")[2]
+    ours = ["Proyek ini", "Tomato Vision (revisi)", "21 model, backbone beku, label himpunan",
+            "Fold per buah, uji ke sumber lain, peta fokus dinilai kuantitatif"]
+    for i, (ref, work, method, relation) in enumerate([*related, ours]):
+        left, top, mine = .6 + (i % 4) * 3.07, 1.4 + (i // 4) * 2.63, i == len(related)
+        card(sl, left, top, 2.87, 2.45, FOREST if mine else MIST)
+        text(sl, left + .15, top + .14, 2.6, .35, [ref], 18, AMBER if mine else TOMATO, True, font=HEAD)
+        text(sl, left + .15, top + .52, 2.6, .5, [work], 12, PALE if mine else MUTED)
+        text(sl, left + .15, top + 1.0, 2.6, .6, [method], 13, WHITE if mine else INK, True)
+        text(sl, left + .15, top + 1.62, 2.6, .78, [relation], 11, PALE if mine else MUTED)
+
+    # ------------------------------------------------------------ 5. data
+    sl = slide("Data: foto sendiri dan tiga dataset publik", content["Data Acquisition"][0][1][len("1. Pengumpulan data. "):], 1)
+    for i, (value, caption) in enumerate([("300", "foto sendiri, 100 buah × 3 kondisi"),
+                                          (num(s["n_external"] / 1000).rstrip("0").rstrip(",") + " rb",
+                                           "gambar publik ikut melatih"),
+                                          ("895", "foto CC0 hanya untuk menguji peta fokus")]):
+        top = 1.35 + i * 1.72
+        text(sl, .6, top, 3.7, 1.05, [value], 64, TOMATO, True, font=HEAD)
+        text(sl, .64, top + 1.05, 3.6, .5, [caption], 14, MUTED)
+    sources = next(b for b in content["Data Acquisition"] if b[0] == "table")
+    table(sl, sources[1], sources[2], 4.4, 1.45, [3.4, 1.9, 1.6, 1.43], 12, .62)
+    text(sl, 4.4, 5.4, 8.3, 1.0, ["Asal 300 foto sendiri belum terverifikasi (menurut pemilik: iPhone lalu diolah AI). "
+                                  "Gambar publik dibaca dari cermin Hugging Face dan tidak disebut foto tim."], 13, MUTED)
+
+    # ------------------------------------------------------------ 6. label himpunan
+    sl = slide("Label sebagai himpunan", "Dataset lain tidak memakai skala tiga tingkat. “Rotten” di dataset Khatun "
+               "ternyata campuran tomat keriput dan berjamur, jadi ia boleh berarti tidak segar atau busuk. Model memilih "
+               "sendiri lewat EM, bukan kami paksa ke satu kelas.", 1)
+    rows = next(b for b in content["Data Acquisition"] if b[0] == "table" and b[1][0] == "Dataset")[2]
+    for i, (dataset, original, allowed) in enumerate(rows):
+        top = 1.4 + i * .98
+        card(sl, .6, top, 3.3, .8)
+        text(sl, .75, top, 3.0, .8, [dataset, original], 13, INK, gap=0, middle=True)
+        shape(sl, 4.05, top + .22, .45, .36, AMBER, kind=MSO_SHAPE.RIGHT_ARROW)
+        kinds = [c for c in CLASS_NAMES if class_name(c) in allowed.split("(")[0]]
+        for j, c in enumerate(kinds):
+            pill(sl, 4.65 + j * 1.3, top + .2, 1.2, class_name(c), CLASS_COLORS[c], size=12)
+    card(sl, 8.6, 1.4, 4.13, 4.75, FOREST)
+    text(sl, 8.85, 1.6, 3.7, .45, ["Cara melatih (EM)"], 19, AMBER, True, font=HEAD)
+    text(sl, 8.85, 2.15, 3.7, 3.9, ["1. Bobot gambar “Rotten” dibagi ke tidak segar dan busuk.",
+                                    "2. Model dilatih, lalu menilai gambar itu lagi.",
+                                    "3. Pembagian bobot mengikuti peluang model; diulang 4 kali.",
+                                    "Gambar publik berbobot 0,3; foto sendiri 1."], 14, WHITE, gap=10)
+
+    # ------------------------------------------------------------ 7. mutu foto
+    sl = slide("Mutu foto per kelas", "EDA mutu foto dari notebook. Bila satu kelas difoto jauh lebih terang atau buram, "
+               "model bisa memakai jalan pintas.", 1)
+    quality = next(b for b in content["Data Acquisition"] if b[0] == "table" and b[1][0] == "Kelas")
+    table(sl, quality[1], quality[2], .6, 1.5, [2.4, 1.9, 1.9, 1.9, 1.9], 15, .55)
+    similarity = s["similarity"]
+    for i, (value, caption) in enumerate([
+            (pct(similarity["within"]), "median piksel nyaris sama antar tiga kondisi satu buah"),
+            (pct(similarity["between"]), "median piksel nyaris sama antar buah berbeda")]):
+        card(sl, .6 + i * 5.1, 4.0, 4.8, 1.6)
+        text(sl, .6 + i * 5.1, 4.1, 4.8, .8, [value], 40, TOMATO if i == 0 else LEAF, True, "center", font=HEAD)
+        text(sl, .8 + i * 5.1, 4.9, 4.4, .6, [caption], 13, MUTED, align="center")
+    text(sl, 10.9, 4.0, 1.85, 1.6, ["Tiga kondisi satu buah sangat mirip: model bisa belajar jejak pengolahan."], 12,
+         MUTED, middle=True)
+
+    # ------------------------------------------------------------ 8. alur
+    sl = slide("Alur penelitian", "Kotak merah adalah dua keputusan yang aturannya ditulis sebelum dijalankan: aturan "
+               "pilih model dan kriteria pemenang data eksternal.", 1)
+    figure_image(sl, figure / "kerangka.png", .9, 1.45, width=11.5)
+
+    # ------------------------------------------------------------ 9. model
+    sl = slide("21 model dalam tiga keluarga",
+               next(b[1] for b in content["Methodology"] if b[0] == "p" and b[1].startswith("Validasi silang")), 1)
+    families = next(b for b in content["Methodology"] if b[0] == "table")[2]
+    for i, (family, models, count) in enumerate(families):
+        left = .6 + i * 3.07
+        key = {"Acuan": "acuan", "Klasik": "klasik", "CNN dari nol": "cnn_dari_nol", "Transfer learning": "transfer"}[family]
+        card(sl, left, 1.4, 2.87, 3.9)
+        shape(sl, left, 1.4, 2.87, .14, FAMILY_FILL[key])
+        text(sl, left + .15, 1.7, 2.6, .45, [family], 19, FOREST, True, font=HEAD)
+        text(sl, left + .15, 2.2, 2.6, .85, [count], 52, TOMATO, True, font=HEAD)
+        text(sl, left + .15, 3.15, 2.6, 2.1, [models], 12, MUTED)
+    for i, line in enumerate(["Validasi silang per buah: 5 lipatan × 3 pengacakan.",
+                              "Hiperparameter ditulis sebelum dijalankan, tanpa tuning.",
+                              "Seri dalam 1 simpangan baku → log loss lebih rendah, lalu model lebih kecil."]):
+        disc(sl, .6 + i * 4.18, 5.55, .46, "✓", LEAF, size=16)
+        text(sl, 1.2 + i * 4.18, 5.5, 3.4, .95, [line], 14)
+
+    # ------------------------------------------------------------ 9b. desain CNN, kurva, optimasi
+    sl = slide("CNN dari nol: desain, training, optimasi",
+               "4 blok Conv2D 3×3 + BatchNorm + ReLU + MaxPool, GlobalAveragePooling, Dense 128 + Dropout 0,5, softmax 3. "
+               "Adam 0,001, sparse categorical cross-entropy, batch 16, early stopping. Augmentasi adalah optimasi "
+               "yang paling berpengaruh.", 1)
+    text(sl, .6, 1.3, 12.1, .5, ["Input 128×128×3 → [Conv 3×3 → BN → ReLU → MaxPool] × 4 (32–256 filter) → GAP → "
+                                 "Dense 128 + Dropout 0,5 → Dense 3 softmax  ·  Adam 0,001 · cross-entropy · batch 16"],
+         13, FOREST, True)
+    figure_image(sl, figure / "kurva_cnn.png", .6, 1.9, width=7.4)
+    rows = next(b for b in content["Evaluation"] if b[0] == "table" and b[1][0] == "Teknik")[2]
+    table(sl, ["Optimasi", "Sebelum", "Sesudah"], [[r[0], r[2], r[3]] for r in rows[:4]],
+          8.25, 1.9, [1.75, 1.2, 1.5], 10, .62)
+
+    # ------------------------------------------------------------ 10. hasil CV
+    results = facts["comparison"]["results"]
+    best = sorted(results.items(), key=lambda kv: -kv[1]["macro_f1"])
+    picked = [(n, r) for n, r in best if r["family"] == "transfer"][:5]
+    picked += [("cnn_baseline_augmented", results["cnn_baseline_augmented"]), ("cnn_baseline", results["cnn_baseline"])]
+    picked += [max(((n, r) for n, r in best if r["family"] == "klasik"), key=lambda t: t[1]["macro_f1"])]
+    picked += [("latar_saja", results["latar_saja"]), ("mayoritas", results["mayoritas"])]
+    bars = [(DEMO_NAME, demo["macro_f1"], TOMATO)] + [(model_label(n), r["macro_f1"], FAMILY_FILL[r["family"]])
+                                                      for n, r in picked]
+    sl = slide("Hasil validasi silang (300 foto)", "Transfer learning unggul jelas. Lima model teratas berselisih kurang "
+               "dari satu simpangan baku, jadi urutannya bukan bukti peringkat.", 2)
+    bar_chart(sl, [b[0] for b in bars], [b[1] for b in bars], [b[2] for b in bars], [num(b[1]) for b in bars],
+              .5, 1.3, 8.9, 5.3, 12)
+    card(sl, 9.7, 1.4, 3.03, 5.0, FOREST)
+    text(sl, 9.7, 1.65, 3.03, .9, [num(s["top"]["macro_f1"])], 50, WHITE, True, "center", font=HEAD)
+    text(sl, 9.85, 2.55, 2.73, .7, [f"tertinggi: {s['top_name']}"], 13, PALE, align="center")
+    text(sl, 9.7, 3.45, 3.03, .9, [num(s["cnn_aug"]["macro_f1"])], 40, AMBER, True, "center", font=HEAD)
+    text(sl, 9.85, 4.3, 2.73, .5, ["CNN dari nol terbaik"], 13, PALE, align="center")
+    text(sl, 9.7, 4.85, 3.03, .9, [num(s["classic"]["macro_f1"])], 40, AMBER, True, "center", font=HEAD)
+    text(sl, 9.85, 5.7, 2.73, .5, ["klasik terbaik"], 13, PALE, align="center")
+
+    # ------------------------------------------------------------ 11. confusion matrix
+    sl = slide("Model demo pada foto sendiri", f"Prediksi out-of-fold model demo, jumlah {demo['repeats']} pengacakan. "
+               "Busuk paling mudah, segar dan tidak segar paling sering tertukar.", 2)
+    blend = lambda share: "".join(f"{round(a + (b - a) * share):02X}" for a, b in zip(bytes.fromhex(MIST), bytes.fromhex(FOREST)))
+    matrix, peak = demo["confusion"], max(max(r) for r in demo["confusion"])
+    text(sl, .6, 1.45, 1.45, .45, ["label ↓  tebakan →"], 10, MUTED, align="right", middle=True)
+    for j, label in enumerate(CLASS_NAMES):
+        pill(sl, 2.2 + j * 1.6, 1.5, 1.5, class_name(label), CLASS_COLORS[label], size=12, height=.36)
+        pill(sl, .6, 2.35 + j * 1.25, 1.45, class_name(label), CLASS_COLORS[label], size=12, height=.36)
+    for i, row in enumerate(matrix):
+        for j, value in enumerate(row):
+            share = value / peak
+            x, y = 2.2 + j * 1.6, 2.0 + i * 1.25
+            shape(sl, x, y, 1.5, 1.15, blend(share), TOMATO if i == j else None, MSO_SHAPE.ROUNDED_RECTANGLE, .12, 2.5)
+            text(sl, x, y, 1.5, 1.15, [str(int(value))], 30, WHITE if share > .45 else INK, True, "center", middle=True,
+                 font=HEAD)
+    rows = next(b for b in content["Evaluation"] if b[0] == "table" and b[1][0] == "Kelas")
+    table(sl, rows[1], rows[2], 7.4, 1.5, [1.9, 1.15, 1.15, 1.13], 14, .5)
+    for i, (value, caption) in enumerate([(num(demo["macro_f1"]), "macro-F1 (± " + num(demo["sd"]) + " antar fold)"),
+                                          (pct(s["review"]["accepted_accuracy"]),
+                                           f"akurasi pada {pct(s['review']['coverage'])} foto yang tidak perlu ditinjau")]):
+        card(sl, 7.4 + i * 2.7, 3.85, 2.55, 2.0)
+        text(sl, 7.4 + i * 2.7, 4.0, 2.55, .8, [value], 32, TOMATO, True, "center", font=HEAD)
+        text(sl, 7.55 + i * 2.7, 4.85, 2.25, .9, [caption], 12, MUTED, align="center")
+
+    # ------------------------------------------------------------ 12. sumber lain
+    sl = slide("Bertahan di foto sumber lain?", "Kolom pertama: model hanya dari 300 foto sendiri. Kolom kedua: dilatih "
+               "tanpa sumber itu, jadi sumbernya benar-benar baru. Kolom ketiga: model demo yang sudah melihat contoh "
+               "dari sumber itu (gambar ujinya tetap tidak ikut latih).", 2)
+    figure_image(sl, figure / "lintas_sumber.png", .55, 1.3, width=8.2)
+    roboflow, kebun = tests["Crop tomat busuk dari Roboflow"], tests["Tomat kebun yang sehat"]
+    for i, (value, caption, color) in enumerate([
+            (pct(kebun["hanya_foto_sendiri"]), "tomat kebun sehat lolos bila hanya foto sendiri", TOMATO),
+            (pct(roboflow["sumber_baru"]), "crop busuk Roboflow bila sumbernya baru", TOMATO),
+            (f"{num(s['own']['cv_macro_f1'])} → {num(s['winner']['cv_macro_f1'])}", "harga: macro-F1 foto sendiri", LEAF)]):
+        card(sl, 9.05, 1.4 + i * 1.7, 3.68, 1.5)
+        text(sl, 9.05, 1.5 + i * 1.7, 3.68, .75, [value], 30, color, True, "center", font=HEAD)
+        text(sl, 9.2, 2.25 + i * 1.7, 3.38, .55, [caption], 12, MUTED, align="center")
+
+    # ------------------------------------------------------------ 13. peta fokus
+    fx = s["focus"]
+    sl = slide("Apakah model melihat tomatnya?", "Peta fokus menutup tiap sel 5×5 dan mengukur turunnya peluang. Pada 895 "
+               "foto berkotak, sel terpenting jatuh di dalam tomat hanya sedikit lebih sering daripada tebakan acak.", 2)
+    figure_image(sl, figure / "peta_fokus.png", .6, 1.35, width=7.6)
+    for i, (value, caption, color) in enumerate([(pct(fx["hit_rate"]), "sel terpenting di dalam tomat", TOMATO),
+                                                 (pct(fx["peluang_acak"]), "tebakan acak", MUTED)]):
+        card(sl, 8.6, 1.4 + i * 1.75, 4.13, 1.55)
+        text(sl, 8.6, 1.5 + i * 1.75, 4.13, .8, [value], 40, color, True, "center", font=HEAD)
+        text(sl, 8.75, 2.3 + i * 1.75, 3.83, .5, [caption], 13, MUTED, align="center")
+    text(sl, 8.6, 5.0, 4.13, 1.3, ["Tipis di atas acak: peta ini alat telaah, bukan bukti model memahami tomat. "
+                                   "Ditampilkan apa adanya di situs."], 13, INK)
+
+    # ------------------------------------------------------------ 14. ketahanan dan blok Khatun
+    sl = slide("Uji gangguan dan uji kembaran", "Kiri: foto uji digelapkan, diterangkan, diburamkan (notebook No. 6). "
+               "Kanan: foto uji Khatun yang punya kembaran mirip di data latih dibuang; skornya tetap.", 2)
+    sample = Image.open(fresh).convert("RGB")
+    sample = ImageOps.fit(sample, (400, 400))
+    views = [("tanpa gangguan", sample), ("lebih gelap", ImageEnhance.Brightness(sample).enhance(.8)),
+             ("lebih terang", ImageEnhance.Brightness(sample).enhance(1.2)), ("buram", sample.filter(ImageFilter.GaussianBlur(2)))]
+    for i, (name, image) in enumerate(views):
+        left = .6 + i * 1.75
+        photo(sl, image, left, 1.45, 1.6, 1.6)
+        text(sl, left, 3.1, 1.6, .35, [name], 12, FOREST, True, "center")
+        value = s["robust"][name]
+        text(sl, left, 3.45, 1.6, .6, [num(value)], 24, TOMATO if name == s["worst"] else INK, True, "center", font=HEAD)
+    text(sl, .6, 4.15, 6.9, .4, ["macro-F1 validasi silang per buah (MobileNetV2 + regresi logistik)"], 12, MUTED)
+    twins = next(b for b in content["Evaluation"] if b[0] == "table" and b[1][0] == "Ambang kosinus")
+    table(sl, ["Ambang", "Meja n", "Akurasi", "Kebun n", "Lolos"], twins[2], 7.75, 1.45, [1.15, .95, 1.15, .95, .78], 13, .5)
+    text(sl, .6, 4.8, 12.1, 1.3, [f"Gangguan paling berat: {s['worst']} (turun {num(s['drop'])}).",
+                                  "Dataset Khatun tidak punya ID buah; blok 12 foto dipakai sebagai kelompok. Uji kembaran "
+                                  "menunjukkan optimisme dari pendekatan ini kecil."], 15, INK, gap=6)
+
+    # ------------------------------------------------------------ 15. deployment
+    info = facts["model_info"]
+    sl = slide("Deployment: model berjalan di browser", f"Buka {DEMO_URL}. Foto tidak diunggah ke server.", 2)
+    card(sl, .6, 1.4, 12.13, 2.6, FOREST)
+    for i, color in enumerate((TOMATO, AMBER, "5FA777")):
+        shape(sl, .9 + i * .3, 1.62, .18, .18, color, kind=MSO_SHAPE.OVAL)
+    text(sl, .9, 2.0, 11.5, .4, ["# Demo web (tanpa instalasi)"], 14, AMBER, True, font=MONO)
+    text(sl, .9, 2.38, 11.5, .4, [DEMO_URL], 17, WHITE, font=MONO)
+    text(sl, .9, 2.95, 11.5, .4, ["# Lokal (model Keras yang sama)"], 14, AMBER, True, font=MONO)
+    text(sl, .9, 3.33, 11.5, .4, ["$ python -m src.predict foto.jpg     $ python -m src.app"], 17, WHITE, font=MONO)
+    for i, (head, body) in enumerate([
+            ("Keluaran", "Dugaan kelas, probabilitas, indeks kesegaran 0–100, peta fokus, penanda perlu tinjauan."),
+            ("Ukuran", f"{info['weights_mb']:.1f}".replace(".", ",") + " MB bobot, "
+             + f"{info['parameters']:,}".replace(",", ".") + " parameter; JS = Keras (selisih < 1e-5)."),
+            ("Batasan", "Bukan detektor tomat, bukan penilaian keamanan pangan, production_ready: false.")]):
+        left = .6 + i * 4.11
+        card(sl, left, 4.25, 3.91, 2.1)
+        text(sl, left + .22, 4.42, 3.5, .35, [head], 17, FOREST, True, font=HEAD)
+        text(sl, left + .22, 4.85, 3.5, 1.4, [body], 14, MUTED)
+
+    # ------------------------------------------------------------ 16. keterbatasan
+    sl = slide("Keterbatasan", "Sebutkan apa adanya, terutama asal foto dan kemiripan tiga foto satu buah.", 2)
+    items = [item[0].upper() + item[1:] + "." for item in limitations(s)]
+    pitch = min(.98, 5.0 / len(items))
+    for i, item in enumerate(items):
+        top = 1.36 + i * pitch
+        card(sl, .6, top, 9.2, pitch - .12)
+        disc(sl, .8, top + (pitch - .12 - .5) / 2, .5, str(i + 1), TOMATO, size=17)
+        text(sl, 1.55, top, 8.1, pitch - .12, [item], 15 if len(items) <= 6 else 13, middle=True)
+    photo(sl, rotten, 10.05, 1.36, 2.68, pitch * len(items) - .12, 1.4)
+
+    # ------------------------------------------------------------ 17. kesimpulan
+    sl = slide(dark=True, notes="Tutup dengan jawaban dua pertanyaan, lalu buka tanya jawab.")
+    photo(sl, split_fruit(fresh, rotten, 900, 1650), 9.24, 0, 4.093, 7.5)
+    shape(sl, 11.272, 0, .028, 7.5, WHITE)
+    text(sl, .65, .6, 8, .85, ["Kesimpulan"], 44, WHITE, True, font=HEAD)
+    for i, line in enumerate([
+            f"Transfer learning dengan backbone beku paling baik ({num(s['top']['macro_f1'])}); CNN dari nol "
+            f"{num(s['cnn_aug']['macro_f1'])} hanya dengan augmentasi; klasik {num(s['classic']['macro_f1'])}.",
+            f"Foto sendiri saja tidak cukup untuk sumber lain; dengan data publik berlabel himpunan, foto meja "
+            f"{pct(tests['Foto meja dari pihak lain']['model_akhir'])} dan tomat kebun {pct(kebun['model_akhir'])}.",
+            "Berikutnya: foto kamera asli dengan penilai kedua, dan uji pada sumber yang belum pernah dilihat."]):
+        top = 1.75 + i * 1.4
+        disc(sl, .7, top + .25, .6, str(i + 1), TOMATO, size=20)
+        text(sl, 1.55, top, 7.3, 1.2, [line], 18, WHITE, middle=True)
+    text(sl, .65, 6.1, 8.2, .6, ["Terima kasih. Ada pertanyaan?"], 30, AMBER, True, font=HEAD)
+    sign(deck, identity["grup"])
+    deck.save(target)
+    return len(deck.slides)

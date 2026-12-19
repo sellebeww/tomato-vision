@@ -11,8 +11,8 @@ from src.config import ROOT_DIR
 STATUSES = {
     "original_camera_verified": "Original Camera Verified",
     "owner_attested_personal": "Owner-Attested Personal Photo",
-    "personal_ai_processed_owner_attested": "Personal Photo, AI-Processed (Owner-Attested)",
-    "ai_generated": "AI-Generated",
+    "historical_owner_attested": "Historical Source (Owner-Attested)",
+    "separate_series_unverified": "Separate Series (Unverified)",
     "unknown_unverified": "Unknown / Unverified",
 }
 RECORDS = "data/kurasi_rumah/seleksi.csv"

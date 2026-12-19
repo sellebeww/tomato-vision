@@ -1,4 +1,4 @@
-"""Foto lama hanya diterima bila setiap foto berstatus pribadi-diolah-AI; sintetis dan tak dikenal ditolak."""
+"""Foto lama hanya diterima bila setiap foto berstatus historis berdasarkan pernyataan pemilik; sintetis dan tak dikenal ditolak."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +12,7 @@ class AttestedGate(unittest.TestCase):
     def test_only_attested_photos_pass(self):
         with tempfile.TemporaryDirectory() as folder:
             register = Path(folder) / "seleksi.csv"
-            register.write_text(f"id,sha256,status_provenance\na,aaa,{ATTESTED}\nb,bbb,ai_generated\n")
+            register.write_text(f"id,sha256,status_provenance\na,aaa,{ATTESTED}\nb,bbb,separate_series_unverified\n")
             verify_attested(pd.DataFrame({"sha256": ["aaa"]}), register)
             for bad in ("bbb", "tidak_tercatat"):
                 with self.assertRaisesRegex(ValueError, "ditolak"):

@@ -1,7 +1,11 @@
 # Tomato Vision: Klasifikasi Tingkat Kesegaran Tomat (Segar, Tidak Segar, Busuk) Menggunakan Convolutional Neural Network (CNN) Berbasis TensorFlow yang Dilatih dari Nol
 
+> **Judul proyek kini berbeda** (perbandingan 20+ model): lihat [PERBANDINGAN_MODEL.md](PERBANDINGAN_MODEL.md). Dokumen ini hanya mencatat studi CNN dari nol.
+
 > **Dokumen historis** (eksperimen 82 foto lama, tidak terverifikasi). Angkanya bukan hasil akhir; alur
 > penelitian yang berlaku ada di [studi dan pengumpulan](EKSPERIMEN.md).
+
+> Laporan historis untuk demo 82 gambar. Berkas sumbernya tidak tersedia untuk audit ulang. Studi pengumpulan 300 gambar dan batas klaimnya diringkas di [audit proyek](audit/AUDIT_PROYEK_2026-12-02.md).
 
 ## Ringkasan
 
@@ -12,7 +16,7 @@ data berdasarkan identitas buah, augmentasi training, pembandingan model,
 evaluasi, dan aplikasi prediksi lokal.
 
 Implementasi perangkat lunak telah dijalankan. Dataset berisi 82 foto unik yang
-seluruhnya berlabel: 60 foto lama (20 per kelas) dan 22 foto primer impor yang pada
+seluruhnya berlabel: 60 foto lama (20 per kelas) dan 22 foto impor menurut keterangan pemilik yang pada
 9 Oktober 2026 digabung dengan label `segar` atas arahan pemilik. Angka evaluasi
 harus dibaca bersama jumlah kelompok validation/test yang kecil.
 
@@ -26,7 +30,7 @@ banyak buah sekaligus. Klaim generalisasi memerlukan test foto nyata independen.
 
 ## Dataset
 
-Folder `data/reference_import/` memuat 26 JPEG foto primer, 22 di antaranya unik berdasarkan
+Folder `data/reference_import/` memuat 26 JPEG yang disebut foto sendiri oleh pemilik, 22 di antaranya unik berdasarkan
 SHA-256. Salinan duplikat dipertahankan namun tidak menjadi sampel independen.
 Ke-22 foto unik digabung ke dataset berlabel sebagai `segar` (label dari pemilik,
 tidak diperiksa satu per satu); semuanya satu grup `R_reference_meja_kayu` sehingga
@@ -112,7 +116,7 @@ menu Evaluasi. Laporkan accuracy, macro-F1, confusion matrix, jumlah kelompok
 test, dan contoh kesalahan. Jangan menjalankan eksperimen berulang hanya untuk
 menaikkan angka test; jangan menilai model dari training accuracy saja.
 
-Pelatihan ulang setelah penggabungan 22 foto primer (9 Oktober 2026; ringkasan di
+Pelatihan ulang setelah penggabungan 22 foto impor menurut keterangan pemilik (9 Oktober 2026; ringkasan di
 `outputs/experiments/own_v4_ref22/summary.md`, test tidak dievaluasi):
 
 | Kandidat | Accuracy train | Accuracy validation | Macro-F1 validation | Loss validation |
@@ -158,4 +162,4 @@ digantikan dengan label/ID tebakan atau jumlah augmentasi yang besar.
 
 Hasil own_v3 yang dipakai adalah validation accuracy 4/6 (66,7%) dan macro-F1 0,656; angka ini historis, bukan hasil pengumpulan.
 
-Evaluasi prediksi selektif (`src/selective_evaluation.py`) membandingkan coverage dan proporsi kesalahan pada prediksi yang diterima. Pada enam validation, aturan review menerima empat gambar (3/4 benar), menahan satu kesalahan, tetapi satu kesalahan tetap lolos. Ini bukan peningkatan accuracy keseluruhan atau hasil test independen. Rancangan pembeda dan latihan presentasi ada di `submission/audit/PEMBEDA_DAN_PRESENTASI.md`.
+Evaluasi prediksi selektif (`src/selective_evaluation.py`) membandingkan coverage dan proporsi kesalahan pada prediksi yang diterima. Pada enam validation, aturan review menerima empat gambar (3/4 benar), menahan satu kesalahan, tetapi satu kesalahan tetap lolos. Ini bukan peningkatan accuracy keseluruhan atau hasil test independen. Rancangan pembeda dan latihan presentasi ada di [dokumen audit presentasi](audit/PEMBEDA_DAN_PRESENTASI.md).
