@@ -1,7 +1,7 @@
 {
   "n_foto": 300,
   "n_grup": 100,
-  "ringkasan": "Dari 21 model, transfer learning (fitur ImageNet beku + regresi logistik) paling baik: macro-F1 0,74 sampai 0,79 untuk lima backbone, yang hampir sama. Model di demo (MobileNetV2 + data eksternal) 0,76. CNN dari nol terbaik (dengan augmentasi) 0,74, tanpa augmentasi hanya 0,21; model klasik terbaik 0,47.",
+  "ringkasan": "Dari 21 model, transfer learning (fitur ImageNet beku + regresi logistik) paling baik: macro-F1 0,74 sampai 0,79 untuk lima backbone, yang hampir sama. Model di demo (MobileNetV2 + data eksternal) 0,76. CNN dari nol terbaik 0,74; dengan momentum BatchNorm bawaan Keras (0,99) hanya 0,21, dan ablasi tanpa augmentasi dengan momentum 0,9 sudah 0,70. Model klasik terbaik 0,47.",
   "model": [
     {
       "nama": "DenseNet121 + regresi logistik",

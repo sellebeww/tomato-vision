@@ -23,6 +23,7 @@ from src.evaluate import group_bootstrap, metrics
 STUDY = ROOT_DIR / "outputs" / "experiments" / "foto_lama"      # frame.csv + tensors.npz (300 foto, 128 px)
 OUT = ROOT_DIR / "outputs" / "experiments" / "perbandingan_model"
 FOLDS, REPEATS = 5, 3
+ABLATION = "baseline_bn09"
 SELECTION_RULE = ("Macro-F1 OOF rerata tertinggi; bila selisih ke runner-up kurang dari satu simpangan baku antar fold, "
                   "pilih log loss lebih rendah, lalu parameter lebih sedikit. Tidak ada tes terkunci.")
 
@@ -165,9 +166,11 @@ def run_cnn(repeats, only=None):
     frame = load_frame()
     x = np.load(STUDY / "tensors.npz")["x"]
     y = frame.label_idx.to_numpy()
+    # ablasi: tanpa augmentasi tetapi momentum BatchNorm sama dengan versi augmentasi, agar efek keduanya terpisah
+    configs = {**K2_CONFIGS, ABLATION: replace(K2_CONFIGS["baseline"], bn_momentum=0.9)}
     for repeat in range(repeats):
         fold = folds_for(frame, repeat)
-        for name, base in K2_CONFIGS.items():
+        for name, base in configs.items():
             if only and name != only:
                 continue
             for k in range(FOLDS):
@@ -256,6 +259,10 @@ def compute():
             add("cnn_" + name, "cnn_dari_nol", [p for p, _ in done], done[0][1])
     out = {"n_images": len(frame), "n_groups": int(frame.group_id.nunique()), "folds": FOLDS, "repeats": REPEATS,
            "results": results, "selection": choose(results)}
+    done = [(p, n) for p, n in (cnn_oof(ABLATION, r) for r in range(REPEATS)) if p is not None]
+    if done:   # di luar `results`: bukan model pembanding, hanya pemisah efek augmentasi dan momentum BatchNorm
+        add("cnn_" + ABLATION, "cnn_dari_nol", [p for p, _ in done], done[0][1])
+        out["ablasi"] = {"cnn_" + ABLATION: results.pop("cnn_" + ABLATION)}
     atomic_json(OUT / "perbandingan_model.json", out)
     (OUT / "perbandingan_model.md").write_text(to_markdown(out))
     print("pemenang:", out["selection"]["model"])

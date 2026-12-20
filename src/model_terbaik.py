@@ -104,12 +104,14 @@ def ringkasan(comparison, cv):
     results = comparison["results"]
     best = lambda family: max((v["macro_f1"] for v in results.values() if v["family"] == family))
     plain_cnn = results["cnn_baseline"]["macro_f1"]
+    bn = comparison["ablasi"]["cnn_baseline_bn09"]["macro_f1"]
     n = sum(v["family"] != "acuan" for v in results.values())
     comma = lambda x: f"{x:.2f}".replace(".", ",")
     lr = [v["macro_f1"] for k, v in results.items() if v["family"] == "transfer" and k.endswith("regresi_logistik")]
     return (f"Dari {n} model, transfer learning (fitur ImageNet beku + regresi logistik) paling baik: macro-F1 {comma(min(lr))} sampai {comma(max(lr))} "
             f"untuk lima backbone, yang hampir sama. Model di demo (MobileNetV2 + data eksternal) {comma(cv['macro_f1'])}. "
-            f"CNN dari nol terbaik (dengan augmentasi) {comma(best('cnn_dari_nol'))}, tanpa augmentasi hanya {comma(plain_cnn)}; model klasik terbaik {comma(best('klasik'))}.")
+            f"CNN dari nol terbaik {comma(best('cnn_dari_nol'))}; dengan momentum BatchNorm bawaan Keras (0,99) hanya {comma(plain_cnn)}, "
+            f"dan ablasi tanpa augmentasi dengan momentum 0,9 sudah {comma(bn)}. Model klasik terbaik {comma(best('klasik'))}.")
 
 
 def main():

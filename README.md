@@ -25,7 +25,7 @@ Penilaian kesegaran tomat dengan mata bersifat subjektif. Proyek ini **membandin
 
 | Temuan | Isi |
 |---|---|
-| Pemenang | Transfer learning (fitur backbone ImageNet beku + regresi logistik): macro-F1 sekitar 0,79 pada validasi silang per buah. CNN dari nol dengan augmentasi menyusul (0,74); tanpa augmentasi hanya 0,21. Model klasik pada fitur warna dan tepi paling tinggi 0,47. |
+| Pemenang | Transfer learning (fitur backbone ImageNet beku + regresi logistik): macro-F1 sekitar 0,79 pada validasi silang per buah. CNN dari nol menyusul (0,74); dengan momentum BatchNorm bawaan Keras (0,99) hanya 0,21, dan ablasi menunjukkan kenaikannya terutama dari momentum 0,9 (0,70 tanpa augmentasi), bukan dari augmentasi. Model klasik pada fitur warna dan tepi paling tinggi 0,47. |
 | Peringkat | Lima model transfer learning teratas berselisih kurang dari satu simpangan baku. Urutan di antara mereka bukan bukti peringkat. |
 | Generalisasi | Model dari 300 foto sendiri sudah cukup baik pada foto meja pihak lain (akurasi seimbang 0,87) tetapi menuduh 52% tomat kebun sehat sebagai rusak dan hanya mengenali 25% crop tomat busuk Roboflow. Tiga dataset publik CC BY 4.0 (3.104 gambar) dipakai bersama lewat **label parsial**; hasilnya dinilai pada foto yang tidak ikut latih. |
 | Pembeda | (1) Label dari sumber berbeda dilatih sebagai **himpunan** (“Rotten” = tidak segar atau busuk) dengan EM, bukan dipaksa jadi satu kelas. (2) **Peta fokus** di browser plus uji kuantitatif pada 895 foto berkotak: bagian terpenting jatuh di dalam tomat pada 16% foto vs tebakan acak 11%, jadi hanya sedikit di atas acak. (3) **Indeks kesegaran** ordinal 0–100. (4) Uji lintas sumber “sumber baru” dengan kriteria yang ditetapkan sebelum dijalankan. |
@@ -97,7 +97,7 @@ Pemetaan label ke skala kita adalah **asumsi**; label diperlakukan sebagai himpu
 ## Hasil
 
 <!-- results:start -->
-Diambil otomatis dari [`site/data/perbandingan.json`](site/data/perbandingan.json). Dari 21 model, transfer learning (fitur ImageNet beku + regresi logistik) paling baik: macro-F1 0,74 sampai 0,79 untuk lima backbone, yang hampir sama. Model di demo (MobileNetV2 + data eksternal) 0,76. CNN dari nol terbaik (dengan augmentasi) 0,74, tanpa augmentasi hanya 0,21; model klasik terbaik 0,47.
+Diambil otomatis dari [`site/data/perbandingan.json`](site/data/perbandingan.json). Dari 21 model, transfer learning (fitur ImageNet beku + regresi logistik) paling baik: macro-F1 0,74 sampai 0,79 untuk lima backbone, yang hampir sama. Model di demo (MobileNetV2 + data eksternal) 0,76. CNN dari nol terbaik 0,74; dengan momentum BatchNorm bawaan Keras (0,99) hanya 0,21, dan ablasi tanpa augmentasi dengan momentum 0,9 sudah 0,70. Model klasik terbaik 0,47.
 
 | Model | Keluarga | Macro-F1 | Selang 95% |
 |---|---|---:|---|

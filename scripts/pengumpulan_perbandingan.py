@@ -46,7 +46,7 @@ HEADS = {"regresi_logistik": "regresi logistik", "svm_rbf": "SVM RBF"}
 OTHER_NAMES = {"regresi_logistik": "Regresi logistik (warna)", "svm_rbf": "SVM RBF (warna)", "knn_7": "kNN k=7 (warna)",
                "naive_bayes": "Naive Bayes (warna)", "lda": "LDA (warna)", "random_forest": "Random Forest (warna)",
                "extra_trees": "Extra Trees (warna)", "hist_gradient_boosting": "Gradient Boosting (warna)",
-               "cnn_baseline": "CNN dari nol, tanpa augmentasi", "cnn_baseline_augmented": "CNN dari nol + augmentasi",
+               "cnn_baseline": "CNN dari nol, tanpa augmentasi, momentum BN 0,99", "cnn_baseline_augmented": "CNN dari nol + augmentasi",
                "cnn_regularized": "CNN dari nol, teregularisasi", "mayoritas": "Tebak kelas terbanyak",
                "latar_saja": "Hanya melihat latar (tepi foto)"}
 FAMILIES = {"acuan": "acuan", "klasik": "klasik", "transfer": "transfer learning", "cnn_dari_nol": "CNN dari nol"}
@@ -162,7 +162,9 @@ def center_letterhead(document):
 
 def fill_template(template, content, members, target, banner=None, author=None):
     import docx
+    from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
     from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from PIL import Image
     from docx.oxml.ns import qn
     from docx.shared import Inches, Pt
     from docx.text.paragraph import Paragraph
@@ -185,11 +187,13 @@ def fill_template(template, content, members, target, banner=None, author=None):
     def paragraph(cell, text, size=10, italic=False, align=WD_ALIGN_PARAGRAPH.JUSTIFY, font=None):
         p = cell.add_paragraph()
         p.alignment = align
-        p.paragraph_format.space_after = Pt(4)
+        layout = p.paragraph_format
+        layout.space_before, layout.space_after, layout.line_spacing = Pt(0), Pt(4), 1.0
+        if "http" in text:   # rata kanan-kiri merenggangkan baris yang memuat URL panjang
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
         run = p.add_run(text)
         run.font.size, run.italic = Pt(size), italic
-        if font:
-            run.font.name = font
+        run.font.name = font or "Calibri"
         return p
 
     def keep_row(row, with_next=True):
@@ -214,10 +218,18 @@ def fill_template(template, content, members, target, banner=None, author=None):
                 spacing = target_cell.paragraphs[0].paragraph_format
                 spacing.space_before = spacing.space_after = Pt(0)
                 spacing.line_spacing = 1.0
+                target_cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                if r == 0:
+                    shade = target_cell._tc.get_or_add_tcPr()
+                    shade.append(shade.makeelement(qn("w:shd"), {qn("w:val"): "clear", qn("w:fill"): "DEEAF6"}))
+                if re.fullmatch(r"[-+−≥≤ ]*[\d.,%]+( – [\d.,]+)?|-", str(value)):
+                    target_cell.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
                 for run in target_cell.paragraphs[0].runs:
-                    run.font.size, run.bold = Pt(8), r == 0
+                    run.font.name, run.font.size, run.bold = "Calibri", Pt(9), r == 0
         # Lebar kolom mengikuti panjang isi, totalnya lebih sempit daripada sel induk supaya tidak melewati garis.
-        weights = [min(max(max(len(str(v)) for v in column), 8), 32) for column in zip(headers, *rows)]
+        # lebar khusus untuk dua tabel teks panjang, supaya barisnya pendek dan tabel tidak terbelah halaman
+        weights = {"Ref.": [6, 24, 22, 38], "Sumber": [34, 30, 17, 19]}.get(headers[0]) or [
+            min(max(max(len(str(v)) for v in column), 10), 32) for column in zip(headers, *rows)]
         made.autofit = False
         for column, grid, weight in zip(made.columns, made._tbl.tblGrid.gridCol_lst, weights):
             grid.w = width = int(Inches(TABLE_WIDTH) * weight / sum(weights))
@@ -235,13 +247,17 @@ def fill_template(template, content, members, target, banner=None, author=None):
         after = ("w:shd", "w:tblLayout", "w:tblCellMar", "w:tblLook")
         properties.insert_element_before(indent, "w:tblBorders", *after)
         properties.insert_element_before(borders, *after)
-        cell_margins(made._tbl, 0, 0)
+        cell_margins(made._tbl, *((0, 0) if headers[0] in ("Ref.", "Sumber") else (15, 15)))
         cell.paragraphs[-1].paragraph_format.space_after = Pt(0)   # paragraf wajib sesudah tabel dibuat tipis
         cell.paragraphs[-1].paragraph_format.line_spacing = Pt(8)
+        head = made.rows[0]._tr.get_or_add_trPr()
+        head.append(head.makeelement(qn("w:tblHeader"), {}))   # judul kolom diulang bila tabel pindah halaman
         for row in made.rows:  # tabel kecil tidak terpotong antar halaman
             keep_row(row, with_next=row._tr is not made.rows[-1]._tr)
 
-    cell_margins(document.tables[0]._tbl, 60, 60)   # teks tidak menempel pada garis sel
+    for height in document.tables[0]._tbl.xpath(".//w:trHeight"):   # tinggi baris bawaan membuat ruang kosong
+        height.getparent().remove(height)
+    cell_margins(document.tables[0]._tbl, 80, 80)   # teks tidak menempel pada garis sel
 
     # Baris judul dan petunjuk template tidak terpotong dan ikut ke halaman isinya.
     filled = [each._tc for each, _ in places.values()]
@@ -249,6 +265,10 @@ def fill_template(template, content, members, target, banner=None, author=None):
         if row.cells[0]._tc not in filled:
             keep_row(row)
 
+    for cell in cells:   # teks bawaan template: satu font dan ukuran
+        for p in cell.paragraphs:
+            for run in p.runs:
+                run.font.name, run.font.size = "Calibri", Pt(11 if run.bold else 10)
     member_cell, member_mark = places.pop("Member")
     numbered = [p for p in member_cell.paragraphs if p.style.name == "List Paragraph"]
     if not numbered:
@@ -259,7 +279,8 @@ def fill_template(template, content, members, target, banner=None, author=None):
         numbered.append(Paragraph(clone, numbered[-1]._parent))
     for i, p in enumerate(numbered):
         if i < len(members):
-            p.add_run(members[i])
+            run = p.add_run(members[i])
+            run.font.name, run.font.size = "Calibri", Pt(10)
         else:
             p._p.getparent().remove(p._p)
     member_mark._p.getparent().remove(member_mark._p)
@@ -272,10 +293,15 @@ def fill_template(template, content, members, target, banner=None, author=None):
             paragraph(cell, banner, 12).runs[0].bold = True
         for block in blocks:
             if block[0] == "p":
-                paragraph(cell, block[1], 9 if heading == "References" else 10)
+                if heading == "References":
+                    layout = paragraph(cell, block[1], align=WD_ALIGN_PARAGRAPH.LEFT).paragraph_format
+                    layout.left_indent, layout.first_line_indent = Inches(.32), Inches(-.32)
+                else:
+                    paragraph(cell, block[1])
             elif block[0] == "bullets":
                 for item in block[1]:
-                    paragraph(cell, "• " + item, align=WD_ALIGN_PARAGRAPH.LEFT)
+                    layout = paragraph(cell, "•\t" + item, align=WD_ALIGN_PARAGRAPH.LEFT).paragraph_format
+                    layout.left_indent, layout.first_line_indent = Inches(.22), Inches(-.22)
             elif block[0] == "code":
                 paragraph(cell, block[1], 8, align=WD_ALIGN_PARAGRAPH.LEFT, font="Courier New")
             elif block[0] == "table":
@@ -285,8 +311,11 @@ def fill_template(template, content, members, target, banner=None, author=None):
                 p = cell.add_paragraph()
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 p.paragraph_format.keep_with_next = True
-                p.add_run().add_picture(str(block[1]), width=Inches(5.1))
-                paragraph(cell, f"Gambar {figure}. {block[2]}", 8, True, WD_ALIGN_PARAGRAPH.CENTER)
+                p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(4), Pt(3)
+                with Image.open(block[1]) as image:   # gambar tinggi diperkecil agar tidak memakan satu halaman
+                    width = min(5.6, 2.8 * image.width / image.height)
+                p.add_run().add_picture(str(block[1]), width=Inches(width))
+                paragraph(cell, f"Gambar {figure}. {block[2]}", 9, True, WD_ALIGN_PARAGRAPH.CENTER)
         if not cell.paragraphs:   # sel Word wajib diakhiri paragraf
             cell.add_paragraph()
         for p in cell.paragraphs:   # baris kosong bawaan template dibuang
@@ -297,6 +326,15 @@ def fill_template(template, content, members, target, banner=None, author=None):
     left = [p.text for c in cells for p in c.paragraphs if p.text.strip() == "…"]
     if left:
         raise ValueError(f"Masih ada {len(left)} bagian template yang kosong")
+    for tail in document.paragraphs[::-1]:
+        if tail.text.strip():
+            break
+        tail.paragraph_format.space_before = tail.paragraph_format.space_after = Pt(0)
+        tail.paragraph_format.line_spacing = Pt(1)
+        mark = tail._p.get_or_add_pPr()
+        size = mark.makeelement(qn("w:rPr"), {})
+        size.append(size.makeelement(qn("w:sz"), {qn("w:val"): "2"}))
+        mark.append(size)
     center_letterhead(document)
     sign(document, author)
     document.save(target)
@@ -350,6 +388,34 @@ REFERENCES = [
     "pp. 2825–2830, 2011.",
 ]
 GITHUB_URL = "https://github.com/sellebeww/tomato-vision"
+# satu sumber untuk sel No. 3b notebook dan potongan kode di laporan
+BUILD_CNN = (
+    "def build_cnn(augment, seed=42):\n"
+    "    L = tf.keras.layers\n"
+    "    inputs = L.Input((128, 128, 3), name='rgb_0_sampai_1')\n"
+    "    x = inputs\n"
+    "    if augment:   # hanya aktif saat training=True\n"
+    "        x = tf.keras.Sequential([\n"
+    "            L.RandomFlip('horizontal', seed=seed),\n"
+    "            L.RandomRotation(0.06, fill_mode='reflect', seed=seed + 1),\n"
+    "            L.RandomTranslation(0.07, 0.07, fill_mode='reflect', seed=seed + 2),\n"
+    "            L.RandomZoom((-0.12, 0.08), seed=seed + 3),\n"
+    "            L.RandomContrast(0.12, seed=seed + 4),\n"
+    "            L.RandomBrightness(0.08, value_range=(0, 1), seed=seed + 5),\n"
+    "        ], name='augmentasi')(x)\n"
+    "    for i, filters in enumerate((32, 64, 128, 256)):\n"
+    "        x = L.Conv2D(filters, 3, padding='same', name=f'blok{i + 1}_conv')(x)\n"
+    "        x = L.BatchNormalization(momentum=0.9, name=f'blok{i + 1}_bn')(x)\n"
+    "        x = L.Activation('relu', name=f'blok{i + 1}_relu')(x)\n"
+    "        x = L.MaxPooling2D(name=f'blok{i + 1}_pool')(x)\n"
+    "    x = L.GlobalAveragePooling2D()(x)\n"
+    "    x = L.Dense(128, activation='relu')(x)\n"
+    "    x = L.Dropout(0.5)(x)\n"
+    "    outputs = L.Dense(3, activation='softmax', name='peluang_kelas')(x)\n"
+    "    model = tf.keras.Model(inputs, outputs, name='cnn_dari_nol')\n"
+    "    model.compile(optimizer=tf.keras.optimizers.Adam(1e-3),\n"
+    "                  loss='sparse_categorical_crossentropy', metrics=['accuracy'])\n"
+    "    return model")
 # sumber tempat kode dipelajari (instruksi UAS Lab no. 7)
 CODE_SOURCES = [
     "F. Chollet, “Image classification from scratch,” Keras code examples, https://keras.io/examples/vision/"
@@ -365,6 +431,8 @@ RELATED = [
     ["[2]", "Demirel & Yildiz, Food Anal. Methods (2025)", "Distilasi ke CNN ringan", "Contoh model ringan; kami memilih MobileNetV2 agar berjalan di browser"],
     ["[3]", "Mokhtar & Seddik, RIMC (2025)", "YOLO untuk kualitas tomat", "Tugasnya deteksi; kami mengklasifikasi satu buah per foto"],
     ["[4]", "Mukhiddinov dkk., Sensors (2022)", "YOLOv4 kesegaran buah dan sayur", "Perlunya variasi latar; dasar uji ke sumber foto lain"],
+    ["[19]", "Khatun dkk., Data in Brief (2023)", "Dataset tomat lapangan: kematangan, segar, dan cacat",
+     "Sumber foto pihak lain; labelnya tidak sama dengan tiga kelas kami, jadi dipetakan ke himpunan kelas"],
     ["[5]", "Khan dkk., arXiv (2023/2024)", "Convolutional transformer kematangan tomat", "Fokus kematangan, bukan kesegaran; label kematangan kami pakai hanya sebagai “sehat”"],
     ["[6]", "Ramos dkk., arXiv (2025)", "Audit kebocoran dataset visual", "Alasan membagi data per buah dan memeriksa model latar"],
 ]
@@ -475,7 +543,7 @@ def export_dataset(facts, folder):
                          "https://www.kaggle.com/datasets/andrewmvd/tomato-detection", "hanya uji peta fokus", 0,
                          facts["focus"]["n_gambar"]])
     (folder / "README.md").write_text(
-        "# Dataset Tomato Vision (revisi)\n\n"
+        "# Dataset Tomato Vision\n\n"
         f"`images/`: {len(labels)} foto dari {labels.fruit_id.nunique()} buah, tiga kondisi per buah "
         f"({', '.join(CLASS_NAMES)}). `labels.csv`: berkas, label, ID buah, SHA-256, status asal.\n\n"
         "Status asal: menurut pemilik, foto sumber diambil dengan iPhone lalu diolah dengan AI. Berkas kamera dan rincian "
@@ -494,6 +562,12 @@ def figures(facts, output):
     import matplotlib.pyplot as plt
     from PIL import Image, ImageOps
     plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 8})
+    fonts = Path("/Applications/Microsoft Word.app/Contents/Resources/DFonts")
+    if (fonts / "Calibri.ttf").is_file():
+        from matplotlib import font_manager
+        for name in ("Calibri.ttf", "Calibrib.ttf"):
+            font_manager.fontManager.addfont(str(fonts / name))
+        plt.rcParams["font.family"] = "Calibri"
     results, demo = facts["comparison"]["results"], facts["demo"]
 
     rows = list(results.items())
@@ -513,10 +587,9 @@ def figures(facts, output):
     ax.set_xlim(0, 1)
     ax.tick_params(labelsize=6.5)
     ax.set_xlabel("Macro-F1 validasi silang per buah (selang 95% bootstrap per buah)")
-    for family, color in FAMILY_COLORS.items():
-        ax.barh([], [], color=color, label=FAMILIES[family])
-    ax.barh([], [], color="#" + TOMATO, label="model demo")
-    ax.legend(fontsize=6.5, frameon=False, loc="lower right")
+    from matplotlib.patches import Patch
+    keys = [Patch(color=color, label=FAMILIES[family]) for family, color in FAMILY_COLORS.items()]
+    ax.legend(handles=[*keys, Patch(color="#" + TOMATO, label="model demo")], fontsize=6.5, frameon=False, loc="lower right")
     fig.tight_layout()
     fig.savefig(output / "perbandingan.png", dpi=220)
     plt.close(fig)
@@ -557,7 +630,7 @@ def figures(facts, output):
     fig.savefig(output / "confusion.png", dpi=220)
     plt.close(fig)
 
-    steps = ["300 foto sendiri\n100 buah x 3", "Cek hash, label,\nkemiripan", "Fold per buah\n5 lipatan x 3",
+    steps = ["300 foto sendiri\n100 buah × 3", "Cek hash, label,\nkemiripan", "Fold per buah\n5 lipatan × 3",
              "21 model:\nklasik, CNN, TL", "Aturan pilih\n(tertulis awal)", "+ 3 dataset publik\nlabel himpunan",
              "Uji lintas sumber\n& sumber baru", "Peta fokus\n895 foto CC0", "Kalibrasi &\nperlu tinjauan",
              "Demo web\n(browser)"]
@@ -613,6 +686,11 @@ def focus_examples(facts, output):
         ax.imshow(np.kron(np.clip(drop, 0, None), np.ones((cell, cell)))[:224, :224], cmap="inferno", alpha=.45)
         ax.set_title(f"label {class_name(label)}\nprediksi {class_name(CLASS_NAMES[target])} ({pct(base)})", fontsize=7)
         ax.axis("off")
+    for i, (image, drop) in enumerate(zip(tensors, drops)):
+        heat = np.kron(np.clip(drop, 0, None), np.ones((cell, cell)))[:224, :224]
+        heat = plt.get_cmap("inferno")(heat / max(float(heat.max()), 1e-9))[..., :3]
+        blend = np.clip(image / (255 if image.max() > 1 else 1) * .55 + heat * .45, 0, 1)
+        plt.imsave(output / f"fokus_{i}.png", blend[28:196])
     fig.tight_layout(pad=.3)
     fig.savefig(output / "peta_fokus.png", dpi=220, bbox_inches="tight", pad_inches=.05)
     plt.close(fig)
@@ -717,32 +795,7 @@ def build_notebook(facts, dataset_zip, target):
            "eksklusif. Loss **sparse categorical cross-entropy** (label bilangan bulat), optimizer **Adam** "
            "(learning rate 0,001), batch 16, maksimal 40 epoch. Augmentasi ditaruh sebagai lapisan model, jadi hanya "
            "aktif saat training."),
-        code("def build_cnn(augment, seed=42):\n"
-             "    L = tf.keras.layers\n"
-             "    inputs = L.Input((128, 128, 3), name='rgb_0_sampai_1')\n"
-             "    x = inputs\n"
-             "    if augment:   # hanya aktif saat training=True\n"
-             "        x = tf.keras.Sequential([\n"
-             "            L.RandomFlip('horizontal', seed=seed),\n"
-             "            L.RandomRotation(0.06, fill_mode='reflect', seed=seed + 1),\n"
-             "            L.RandomTranslation(0.07, 0.07, fill_mode='reflect', seed=seed + 2),\n"
-             "            L.RandomZoom((-0.12, 0.08), seed=seed + 3),\n"
-             "            L.RandomContrast(0.12, seed=seed + 4),\n"
-             "            L.RandomBrightness(0.08, value_range=(0, 1), seed=seed + 5)], name='augmentasi')(x)\n"
-             "    for i, filters in enumerate((32, 64, 128, 256)):\n"
-             "        x = L.Conv2D(filters, 3, padding='same', name=f'blok{i + 1}_conv')(x)\n"
-             "        x = L.BatchNormalization(momentum=0.9 if augment else 0.99, name=f'blok{i + 1}_bn')(x)\n"
-             "        x = L.Activation('relu', name=f'blok{i + 1}_relu')(x)\n"
-             "        x = L.MaxPooling2D(name=f'blok{i + 1}_pool')(x)\n"
-             "    x = L.GlobalAveragePooling2D()(x)\n"
-             "    x = L.Dense(128, activation='relu')(x)\n"
-             "    x = L.Dropout(0.5)(x)\n"
-             "    outputs = L.Dense(3, activation='softmax', name='peluang_kelas')(x)\n"
-             "    model = tf.keras.Model(inputs, outputs, name='cnn_dari_nol')\n"
-             "    model.compile(optimizer=tf.keras.optimizers.Adam(1e-3),\n"
-             "                  loss='sparse_categorical_crossentropy', metrics=['accuracy'])\n"
-             "    return model\n\n"
-             "build_cnn(augment=True).summary()"),
+        code(BUILD_CNN + "\n\nbuild_cnn(augment=True).summary()"),
         md("## No. 4: Training dan validasi silang per buah\n\n5 lipatan × 3 pengacakan. Satu buah (tiga fotonya) selalu "
            "berada di satu fold. Hasil notebook dibandingkan dengan tabel studi lengkap."),
         code("FOLDS = 5\n\n" + source_of(evaluate.metrics, evaluate.group_bootstrap, perbandingan_model.folds_for,
@@ -760,10 +813,10 @@ def build_notebook(facts, dataset_zip, target):
         code(f"study_table = pd.DataFrame({wrapped(recorded)})\ndisplay(study_table)"),
         md("## No. 4b: Training CNN dan optimasi (sebelum vs sesudah)\n\n"
            "Dua CNN dengan arsitektur yang sama dilatih pada fold pertama (240 foto latih dari 80 buah, 60 foto "
-           "validasi dari 20 buah lain). **Sebelum**: tanpa augmentasi. **Sesudah**: augmentasi data dan momentum "
-           "BatchNormalization 0,9. Keduanya memakai dropout 0,5, **early stopping** (patience 10, bobot terbaik "
-           "dikembalikan), dan learning rate dibagi dua bila val_loss tidak turun 3 epoch. Ini ilustrasi satu fold; "
-           "angka validasi silang lengkap ada di tabel studi (CNN dari nol tanpa augmentasi vs + augmentasi). "
+           "validasi dari 20 buah lain). Satu-satunya beda adalah augmentasi: **sebelum** tanpa augmentasi, "
+           "**sesudah** dengan augmentasi. Keduanya memakai momentum BatchNormalization 0,9, dropout 0,5, **early "
+           "stopping** (patience 10, bobot terbaik dikembalikan), dan learning rate dibagi dua bila val_loss tidak "
+           "turun 3 epoch. Ini ilustrasi satu fold; angka validasi silang lengkap ada di tabel optimasi laporan. "
            "Catatan: early stopping memakai fold validasi yang sama dengan penilaian, jadi skor CNN sedikit optimistis."),
         code("fold = folds[0]\ntrain, val = fold != 0, fold == 0\nx_cnn = small.astype('float32') / 255\n"
              "histories, cnn_scores = {}, {}\n"
@@ -779,7 +832,9 @@ def build_notebook(facts, dataset_zip, target):
              "    cnn_scores[name] = {'epoch_dijalankan': len(history.history['loss']),\n"
              "                        'epoch_terbaik': int(np.argmin(history.history['val_loss'])) + 1,\n"
              "                        'macro_f1': score_cnn['macro_f1'], 'akurasi': score_cnn['accuracy'],\n"
-             "                        'log_loss': score_cnn['loss']}\n"
+             "                        'log_loss': score_cnn['loss'],\n"
+             "                        'val_loss_epoch_terakhir': history.history['val_loss'][-1],\n"
+             "                        'val_loss_terbaik': min(history.history['val_loss'])}\n"
              "display(pd.DataFrame(cnn_scores).T.round(3))"),
         code("fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))\n"
              "for name, h in histories.items():\n"
@@ -852,6 +907,7 @@ def short_facts(facts, notebook):
         top=results[selection["highest_macro_f1"]], top_name=model_label(selection["highest_macro_f1"]),
         chosen=results[selection["model"]], tie=len(selection["tied_within_one_sd"]),
         cnn_aug=results["cnn_baseline_augmented"], cnn_plain=results["cnn_baseline"], cnn_reg=results["cnn_regularized"],
+        cnn_bn=facts["comparison"]["ablasi"]["cnn_baseline_bn09"],
         classic=max((r for r in results.values() if r["family"] == "klasik"), key=lambda r: r["macro_f1"]),
         background=results["latar_saja"], majority=results["mayoritas"],
         tests={t["uji"]: t for t in site["lintas_sumber"]}, twins=cross["kembaran_khatun"]["ambang"],
@@ -881,6 +937,9 @@ def dots(text):
 
 def sections(facts, identity, figure, notebook, focus):
     s = short_facts(facts, notebook)
+    gain, sd = s["cnn_aug"]["macro_f1"] - s["cnn_bn"]["macro_f1"], s["cnn_aug"]["macro_f1_sd_fold"]
+    s["aug_note"] = (f"{'+' if gain >= 0 else '−'}{num(abs(gain))}, " +
+                     ("di bawah satu simpangan baku" if abs(gain) < sd else "lebih dari satu simpangan baku"))
     nb = file_names(identity)["notebook"]
     demo, tests = s["demo"], s["tests"]
     table = tests["Foto meja dari pihak lain"]
@@ -889,12 +948,12 @@ def sections(facts, identity, figure, notebook, focus):
         "Kesegaran tomat di pasar dan di dapur biasanya dinilai dengan melihat kulit buah. Cara ini cepat, tetapi hasilnya "
         "bergantung pada siapa yang menilai. Keriput, lesi pembusukan, dan jamur adalah pola visual, sehingga model visi "
         "komputer berpeluang mempelajarinya dari foto.",
-        "Versi awal proyek ini melatih CNN dari nol dan hanya menguji satu keluarga model. Pada revisi ini kami bertanya: "
-        "keluarga model mana yang paling baik membedakan tomat segar, tidak segar, dan busuk dari 300 foto (100 buah, tiga "
-        "kondisi per buah), bila semua foto dari buah yang sama selalu berada di satu fold? Pertanyaan kedua: seberapa jauh "
-        "hasilnya bertahan pada foto tomat dari sumber lain?",
+        "Versi awal proyek ini melatih CNN dari nol dan hanya menguji satu keluarga model. Proyek akhir ini mencari "
+        "keluarga model yang paling baik untuk membedakan tomat segar, tidak segar, dan busuk dari 300 foto (100 buah, tiga "
+        "kondisi per buah), dengan semua foto dari buah yang sama selalu berada di satu fold. Kami juga menguji seberapa jauh "
+        "hasilnya bertahan pada foto tomat dari sumber lain.",
         f"Kami membandingkan {s['n_models']} model dari tiga keluarga, yaitu model klasik pada fitur warna dan tepi, CNN "
-        "yang dilatih dari bobot acak, dan transfer learning dengan backbone ImageNet beku. Model terbaik digabung dengan "
+        "yang dilatih dari bobot acak, dan transfer learning dengan backbone ImageNet beku. Model terpilih (MobileNetV2, seri dengan yang tertinggi) digabung dengan "
         + dots(f"{s['n_external']:,}") + " gambar dari tiga dataset publik berlisensi CC BY 4.0. Labelnya dilatih sebagai "
         "himpunan kelas, lalu model diuji pada foto sumber lain yang tidak ikut dilatih.",
         f"Transfer learning paling baik (macro-F1 sampai {num(s['top']['macro_f1'])}); CNN dari nol terbaik "
@@ -938,7 +997,7 @@ def sections(facts, identity, figure, notebook, focus):
     base = s["robust"]["tanpa gangguan"]
     robust_rows = [[k, num(v), "-" if k == "tanpa gangguan" else ("+" if v >= base else "−") + num(abs(v - base))]
                    for k, v in s["robust"].items()]
-    cross_rows = [[t["uji"], t["ukuran"], str(t["n"]), pct(t["hanya_foto_sendiri"]), pct(t["sumber_baru"]),
+    cross_rows = [[t["uji"], t["ukuran"], dots(f"{t['n']:,}"), pct(t["hanya_foto_sendiri"]), pct(t["sumber_baru"]),
                    pct(t["model_akhir"])] for t in facts["site"]["lintas_sumber"]]
     twin_rows = [["semua" if k == "semua" else f"≥ {k.replace('.', ',')}", str(v["kq_n"]), pct(v["kq_akurasi_seimbang"]),
                   str(v["km_n"]), pct(v["km_tidak_dituduh_rusak"])] for k, v in s["twins"].items()]
@@ -965,11 +1024,16 @@ def sections(facts, identity, figure, notebook, focus):
                     num(v["log_loss"])] for name, v in cnn_nb.items()]
     transfer = results["mobilenet_v2+regresi_logistik"]
     optimization_rows = [
-        ["Augmentasi data + momentum BatchNorm 0,9", "Data kecil; tanpa variasi CNN menghafal foto latih",
-         f"CNN tanpa augmentasi {num(s['cnn_plain']['macro_f1'])}", f"CNN + augmentasi {num(s['cnn_aug']['macro_f1'])}"],
+        ["Momentum BatchNorm 0,9 (bawaan Keras 0,99)", "Satu epoch hanya ±15 batch; dengan 0,99 statistik BatchNorm "
+         "untuk validasi tertinggal dari bobot", f"CNN tanpa augmentasi, momentum 0,99: {num(s['cnn_plain']['macro_f1'])}",
+         f"momentum 0,9: {num(s['cnn_bn']['macro_f1'])}"],
+        ["Augmentasi data", "Data kecil; variasi posisi dan cahaya diharapkan mengurangi hafalan foto latih",
+         f"CNN momentum 0,9 tanpa augmentasi {num(s['cnn_bn']['macro_f1'])}",
+         f"+ augmentasi {num(s['cnn_aug']['macro_f1'])} ({s['aug_note']})"],
         ["Dropout 0,5, early stopping, lr plateau", "Dipakai di semua CNN untuk menahan overfit dan memilih epoch "
-         "terbaik", "maks. 40 epoch", f"berhenti di epoch {after['epoch_dijalankan']}, bobot terbaik epoch "
-         f"{after['epoch_terbaik']} (No. 4b)"],
+         "terbaik", f"bobot epoch terakhir ({after['epoch_dijalankan']}): val_loss "
+         f"{num(after['val_loss_epoch_terakhir'])}", f"bobot terbaik (epoch {after['epoch_terbaik']}): val_loss "
+         f"{num(after['val_loss_terbaik'])} (No. 4b, fold pertama)"],
         ["Regularisasi lebih kuat (residual, L2, SpatialDropout, GroupNorm)", "Dicoba untuk menekan overfit lebih jauh",
          f"CNN + augmentasi {num(s['cnn_aug']['macro_f1'])}", f"teregularisasi {num(s['cnn_reg']['macro_f1'])} (lebih buruk)"],
         ["Transfer learning (MobileNetV2 beku)", "Fitur ImageNet sudah jadi; hanya 3.843 parameter yang dilatih",
@@ -982,7 +1046,7 @@ def sections(facts, identity, figure, notebook, focus):
     team = identity.get("analisis_tim") or []
 
     content = {
-        "Project of Week:": [("p", identity["tahap"] + " (revisi)")],
+        "Project of Week:": [("p", identity["tahap"])],
         "Group Name and Class:": [("p", f"{identity['grup']}, Class {identity['kelas']}")],
         "Project Title": [("p", identity["judul"])],
         "Background": [("p", t) for t in background],
@@ -996,17 +1060,17 @@ def sections(facts, identity, figure, notebook, focus):
                   "kelas yang mungkin dilatih sebagai label parsial dengan EM [15]. Peta fokus memakai occlusion [16] dan "
                   "dinilai dengan pointing game [17]. Kalibrasi memakai temperature scaling [18].")],
         "Data Acquisition": [
-            ("p", "1. Pengumpulan data. Data utama berisi 300 foto dari 100 buah, masing-masing dalam tiga kondisi. Menurut "
-                  f"pernyataan {identity.get('pemotret') or 'pemilik dataset'}, foto sumber diambil dengan iPhone lalu diolah "
+            ("p", "1. Pengumpulan data. Data utama berisi 300 foto dari 100 buah, masing-masing dalam tiga kondisi. Foto "
+                  "sumber diambil dengan iPhone lalu diolah "
                   "dengan AI. Berkas kamera dan EXIF tidak tersedia, sehingga statusnya belum terverifikasi sebagai data "
                   "primer. Sebagai tambahan dan pembanding, kami memakai " + dots(f"{s['n_external']:,}") + " gambar latih "
                   "dari tiga dataset publik. Kaggle tidak dapat diunduh tanpa kredensial, jadi semua dibaca dari cermin "
-                  "Hugging Face. Tidak ada gambar eksternal yang disebut foto tim."),
+                  "Hugging Face. Gambar eksternal tidak dihitung sebagai foto tim."),
             ("table", ["Sumber", "Lisensi", "Gambar latih", "Gambar uji"], sources),
             ("p", "2. Kurasi dan label. Kriteria foto sendiri: segar (kulit kencang dan utuh), tidak segar (keriput atau "
                   "layu jelas tanpa pembusukan), busuk (lesi pembusukan atau jamur jelas). Label dataset publik tidak "
                   "memakai skala yang sama, sehingga dipetakan ke himpunan kelas yang sah. Setelah dilihat, “Rotten” pada "
-                  "dataset Khatun ternyata campuran tomat keriput dan berjamur, maka ia dipetakan ke {tidak segar, busuk}."),
+                  "dataset Khatun ternyata campuran tomat keriput dan berjamur, jadi kami memetakannya ke {tidak segar, busuk}."),
             ("table", ["Dataset", "Label asli", "Himpunan kelas"], label_rows),
             ("p", "3. Pembersihan dan kontrol mutu. Hash SHA-256 setiap foto dicek. Kemiripan piksel antar kondisi satu "
                   f"buah tinggi: pada {s['similarity']['high']} dari {s['similarity']['fruits']} buah lebih dari separuh "
@@ -1029,8 +1093,22 @@ def sections(facts, identity, figure, notebook, focus):
                   "rendah, lalu parameter lebih sedikit. CNN dari nol hanya satu pengacakan karena lambat dilatih."),
             ("img", figure / "kerangka.png", "Kerangka penelitian."),
             ("p", f"Desain jaringan CNN dari nol ({cnn_params} parameter, No. 3b pada {nb}). Dengan 300 foto, jaringan "
-                  "sengaja dibuat dangkal (empat blok) dan berparameter sedikit. Setiap pilihan dan alasannya:"),
+                  "sengaja dibuat dangkal (empat blok) dan berparameter sedikit. Tabel berikut memuat pilihan desain dan alasannya:"),
             ("table", ["Bagian", "Pilihan", "Alasan"], layer_rows),
+            ("p", f"Kode pembangun CNN (No. 3b pada {nb}):"),
+            ("code", BUILD_CNN),
+            ("p", "Penjelasan kode: (1) Input menerima foto 128×128 piksel dengan tiga kanal warna yang sudah diskalakan ke "
+                  "0–1. (2) Bila augment=True, enam lapisan acak (cermin, putar, geser, zoom, kontras, kecerahan) ditaruh "
+                  "di depan jaringan. Keras hanya menjalankannya saat training, jadi foto validasi tidak diubah. "
+                  "(3) Perulangan for membuat empat blok yang sama: Conv2D 3×3 dengan padding='same' menjaga ukuran "
+                  "gambar, BatchNormalization menormalkan keluaran per batch, ReLU membuang nilai negatif, dan "
+                  "MaxPooling2D memotong ukuran gambar setengah. Ukuran berubah 128 → 64 → 32 → 16 → 8 sementara filter "
+                  "bertambah 32 → 256. Momentum BatchNorm diatur 0,9, bukan 0,99 bawaan Keras, karena satu epoch hanya "
+                  "berisi sekitar 15 batch; dengan 0,99 rata-rata yang dipakai saat validasi terlalu lambat mengikuti "
+                  "bobot yang berubah. (4) GlobalAveragePooling2D merata-rata tiap peta fitur 8×8 menjadi satu angka "
+                  "(256 nilai), lalu Dense 128 dan Dropout 0,5 menggabungkannya. (5) Dense 3 softmax memberi tiga peluang "
+                  "yang jumlahnya 1. (6) compile memasang Adam dengan learning rate 0,001 dan sparse categorical "
+                  "cross-entropy, karena label disimpan sebagai bilangan bulat 0, 1, 2, bukan one-hot."),
             ("p", "Desain transfer learning. MobileNetV2 [9] yang dilatih pada ImageNet dipakai tanpa lapisan atasnya "
                   "(include_top=False) dan dibekukan, karena 300 foto terlalu sedikit untuk mengubah 2,2 juta bobot tanpa "
                   "overfit. Keluaran global average pooling (1.280 nilai) masuk ke regresi logistik multinomial dengan "
@@ -1052,7 +1130,7 @@ def sections(facts, identity, figure, notebook, focus):
                      "                    epochs=40, batch_size=16, callbacks=callbacks)\n"
                      "probs = model.predict(x[val])                 # peluang softmax 3 kelas"),
             ("p", f"Seluruh kode, data label, dan riwayat proyek tersedia di GitHub: {GITHUB_URL}. Sumber tempat kode "
-                  "dipelajari: " + "; ".join(CODE_SOURCES)),
+                  "dipelajari: " + "; ".join(c.rstrip(".") for c in CODE_SOURCES) + "."),
             ("p", "Untuk data eksternal, enam kombinasi sumber dan dua bobot (0,1 dan 0,3 per gambar) ditetapkan sebelum "
                   "dijalankan. Syaratnya, macro-F1 foto sendiri tidak boleh turun lebih dari satu simpangan baku. Di antara "
                   "yang lolos, pemenangnya adalah rerata tertinggi dari tiga angka uji pada gambar yang tidak ikut latih. "
@@ -1071,8 +1149,9 @@ def sections(facts, identity, figure, notebook, focus):
             ("img", figure / "kurva_cnn.png", "Loss dan akurasi latih (garis penuh) serta validasi (garis putus) per epoch."),
             ("table", ["CNN (fold pertama)", "Epoch dijalankan", "Epoch terbaik", "Macro-F1", "Akurasi", "Log loss"],
              cnn_nb_rows),
-            ("p", "Notebook mengulang lima baris tabel di atas dari ZIP dataset dengan selisih di bawah 0,02 (MobileNetV2 + "
-                  f"regresi logistik: {num(notebook['cv']['mobilenet_v2+regresi_logistik'])}). Prediksi out-of-fold model "
+            ("p", "Notebook menghitung ulang lima model dari ZIP dataset (tebak kelas terbanyak, latar saja, Random Forest, "
+                  "regresi logistik warna, MobileNetV2 + regresi logistik) dan memeriksa selisihnya dengan tabel di atas "
+                  f"di bawah 0,02 (MobileNetV2 + regresi logistik: {num(notebook['cv']['mobilenet_v2+regresi_logistik'])}). Prediksi out-of-fold model "
                   "demo pada 300 foto sendiri:"),
             ("img", figure / "confusion.png", "Confusion matrix model demo pada foto sendiri (out-of-fold)."),
             ("p", "Uji ke sumber foto lain, pada gambar yang tidak ikut latih:"),
@@ -1096,10 +1175,18 @@ def sections(facts, identity, figure, notebook, focus):
             ("p", "Optimasi: teknik yang diterapkan, alasannya, dan hasil sebelum vs sesudah (macro-F1 validasi silang "
                   "per buah kecuali disebut lain):"),
             ("table", ["Teknik", "Kapan dan mengapa", "Sebelum", "Sesudah"], optimization_rows),
-            ("p", f"Pada kurva fold pertama, CNN tanpa augmentasi mencapai macro-F1 {num(before['macro_f1'])} dan CNN "
-                  f"dengan augmentasi {num(after['macro_f1'])}. Kurva menunjukkan apakah loss validasi ikut turun bersama "
-                  "loss latih; jarak yang melebar berarti model mulai menghafal, dan di titik itulah early stopping "
-                  "mengembalikan bobot terbaik.")],
+            ("p", "Momentum BatchNorm adalah perubahan yang paling berpengaruh. Dengan 0,99, rata-rata BatchNorm yang "
+                  "dipakai saat validasi hanya bergeser 1% per batch, padahal satu epoch berisi sekitar 15 batch. Rata-rata "
+                  "itu belum mengikuti bobot yang terus berubah, sehingga saat validasi model menebak satu kelas saja "
+                  f"(macro-F1 {num(s['cnn_plain']['macro_f1'])}). Dengan 0,9 skornya naik ke {num(s['cnn_bn']['macro_f1'])}. "
+                  f"Augmentasi sesudahnya memberi {num(s['cnn_aug']['macro_f1'])} ({s['aug_note']}). Kami semula mengira "
+                  "augmentasi yang paling menolong; ablasi ini menunjukkan sebagian besar kenaikan berasal dari momentum."),
+            ("p", f"Pada kurva fold pertama (keduanya momentum 0,9), CNN tanpa augmentasi mencapai macro-F1 "
+                  f"{num(before['macro_f1'])} dan dengan augmentasi {num(after['macro_f1'])}, jadi pada fold ini augmentasi tidak "
+                  "menaikkan skor. Kurvanya tetap berbeda: tanpa augmentasi loss latih terus turun jauh di bawah loss "
+                  "validasi (model mulai menghafal foto latih), sedangkan dengan augmentasi kedua garis berimpit. "
+                  "Augmentasi menahan overfitting, tetapi pada data ini tidak membuat model lebih tepat. Jarak yang "
+                  "melebar itulah yang dipantau early stopping sebelum mengembalikan bobot terbaik.")],
         "Deployment": [
             ("p", "Model demo (MobileNetV2 beku + regresi logistik, " + dots(f"{info['parameters']:,}") + " parameter, bobot "
                   f"{num(info['weights_mb']).rstrip('0').rstrip(',')} MB) diekspor dari Keras ke JavaScript dan berjalan di "
@@ -1111,42 +1198,45 @@ def sections(facts, identity, figure, notebook, focus):
             ("p", "Model tidak mengenali apakah objek pada foto adalah tomat, tidak menilai keamanan pangan, dan ditandai "
                   "production_ready: false.")],
         "Analysis and Discussion": [("p", t) for t in [
-            "Transfer learning dengan backbone beku unggul jelas atas keluarga lain. Lima model teratas berselisih kurang "
+            "Transfer learning dengan backbone beku mendapat skor lebih tinggi daripada keluarga lain. Lima model teratas berselisih kurang "
             f"dari satu simpangan baku ({s['tie']} model seri), jadi urutannya bukan bukti peringkat. MobileNetV2 dipilih "
             "karena log loss terendah di antara yang seri dan paling ringan dijalankan di browser.",
-            f"CNN dari nol sangat bergantung pada augmentasi: {num(s['cnn_aug']['macro_f1'])} dengan augmentasi, "
-            f"{num(s['cnn_plain']['macro_f1'])} tanpa augmentasi (di bawah tebakan acak 0,333), dan "
-            f"{num(s['cnn_reg']['macro_f1'])} untuk varian teregularisasi. Dengan 300 foto, fitur ImageNet yang sudah jadi "
-            "lebih stabil daripada fitur yang dipelajari dari nol.",
+            f"CNN dari nol sangat peka terhadap satu pengaturan kecil: dengan momentum BatchNorm bawaan Keras (0,99) "
+            f"skornya {num(s['cnn_plain']['macro_f1'])}, di bawah tebakan acak 0,333, sedangkan dengan 0,9 skornya "
+            f"{num(s['cnn_bn']['macro_f1'])}. Augmentasi hanya menambah sedikit ({num(s['cnn_aug']['macro_f1'])}, "
+            f"{s['aug_note']}), dan regularisasi lebih kuat justru turun ke {num(s['cnn_reg']['macro_f1'])}. Kemungkinan "
+            "penyebabnya, latar dan posisi tiga foto satu buah nyaris sama, sehingga variasi posisi dan cahaya dari "
+            "augmentasi tidak menyentuh hal yang membedakan kelas, yaitu kulit buah. Dengan 300 "
+            "foto, fitur ImageNet yang sudah jadi tetap lebih baik daripada fitur yang dipelajari dari bobot acak.",
             f"Model klasik paling tinggi {num(s['classic']['macro_f1'])}. Model yang hanya melihat tepi foto mendapat "
             f"{num(s['background']['macro_f1'])}, mendekati tebakan acak, jadi latar tidak tampak membocorkan kelas.",
             f"Model dari 300 foto sendiri cukup baik pada foto meja pihak lain ({pct(table['hanya_foto_sendiri'])} akurasi "
             f"seimbang), tetapi hanya {pct(kebun['hanya_foto_sendiri'])} tomat kebun sehat yang tidak dituduh rusak, dan "
             f"akurasi seimbang crop busuk Roboflow hanya {pct(roboflow['hanya_foto_sendiri'])}. Dengan semua sumber, angka "
             f"itu menjadi {pct(table['model_akhir'])}, {pct(kebun['model_akhir'])}, dan {pct(roboflow['model_akhir'])}. "
-            f"Harganya, macro-F1 foto sendiri turun dari {num(s['own']['cv_macro_f1'])} ke {num(s['winner']['cv_macro_f1'])}, "
+            f"Sebagai gantinya, macro-F1 foto sendiri turun dari {num(s['own']['cv_macro_f1'])} ke {num(s['winner']['cv_macro_f1'])}, "
             "masih dalam satu simpangan baku.",
-            "Angka model demo dinilai pada sumber yang sudah dikenal. Pada sumber yang benar-benar baru, akurasi seimbang "
+            "Angka model demo itu berasal dari sumber yang ikut dilatih. Pada sumber yang benar-benar baru, akurasi seimbang "
             f"crop busuk Roboflow hanya {pct(roboflow['sumber_baru'])}, jadi model belum bisa diandalkan pada jenis foto "
             "yang belum pernah dilihat.",
-            f"Peta fokus hanya sedikit di atas tebakan acak ({pct(fx['hit_rate'])} vs {pct(fx['peluang_acak'])}). Karena "
-            "itu peta ini kami tampilkan sebagai alat telaah, bukan bukti bahwa model memahami tomat.",
+            f"Peta fokus hanya sedikit di atas tebakan acak ({pct(fx['hit_rate'])} vs {pct(fx['peluang_acak'])}). Peta ini "
+            "kami tampilkan sebagai alat telaah dan belum membuktikan bahwa model memahami tomat.",
             f"Dari tiga gangguan, yang paling berat adalah {s['worst']} (macro-F1 turun {num(s['drop'])}).",
         ] + team] + [
-            ("p", "Kekuatan: penilaian per buah mencegah foto kembar bocor ke data validasi; 21 model dan dua acuan "
-                  "dibandingkan dengan aturan yang ditulis sebelum dijalankan; model demo diuji pada tiga sumber foto lain, "
-                  "dikalibrasi, dan menandai foto yang perlu ditinjau manusia; model cukup kecil untuk berjalan di ponsel "
-                  "tanpa server."),
-            ("p", "Kaitan dengan penerapan nyata: di pasar atau gudang, model seperti ini cocok sebagai penyaring awal. Foto "
+            ("p", "Kekuatan: penilaian per buah mencegah foto kembar bocor ke data validasi, dan 21 model serta dua acuan "
+                  "dibandingkan dengan aturan yang ditulis sebelum dijalankan. Model demo diuji pada tiga sumber foto lain, "
+                  "dikalibrasi, dan menandai foto yang perlu ditinjau manusia. Ukurannya cukup kecil untuk berjalan di "
+                  "ponsel tanpa server."),
+            ("p", "Kaitan dengan penerapan nyata: di pasar atau gudang, model seperti ini dapat dipakai sebagai penyaring awal. Foto "
                   f"dengan keyakinan tinggi ({pct(s['review']['coverage'])} foto, akurasi {pct(s['review']['accepted_accuracy'])}) "
                   "dapat langsung disortir, sedangkan sisanya diperiksa orang. Kesalahan yang paling merugikan adalah tomat "
                   "busuk yang lolos sebagai segar; pada model demo kelas busuk punya precision dan recall tertinggi, tetapi "
                   "segar dan tidak segar masih sering tertukar, jadi model belum layak menggantikan penilai manusia."),
-            ("p", "Keterbatasan: " + "; ".join(limitations(s)) + "."),
-            ("p", "Pengembangan berikutnya: memotret ulang dengan berkas kamera asli dan penilai kedua; menambah buah dari "
-                  "lokasi dan varietas lain; fine-tuning beberapa blok atas backbone setelah data cukup; memisahkan data "
-                  "untuk early stopping dari data penilaian (nested CV); menambah kelas “bukan tomat”; dan menguji model "
-                  "pada sumber foto yang belum pernah dilihat.")],
+            ("p", "Keterbatasan: " + " ".join(x[0].upper() + x[1:] + "." for x in limitations(s))),
+            ("p", "Pengembangan berikutnya: kami perlu memotret ulang dengan berkas kamera asli dan penilai kedua, lalu "
+                  "menambah buah dari lokasi dan varietas lain. Setelah data cukup, langkah berikutnya fine-tuning beberapa blok atas backbone dan memisahkan data "
+                  "untuk early stopping dari data penilaian (nested CV). Kelas “bukan tomat” juga perlu ditambahkan, dan "
+                  "model perlu diuji pada sumber foto yang belum pernah dilihat.")],
         "References": [("p", f"[{i}] {r}") for i, r in enumerate(REFERENCES, 1)],
         "AI Tools used": [("bullets", ["Menurut keterangan pemilik, 300 foto sumber diolah dengan AI; berkas kamera dan "
                                        "rincian pengolahan belum tersedia.", *identity["ai_tools"]])],
@@ -1270,7 +1360,7 @@ def package(output=OUTPUT, target=SUBMISSION):
     output, target = resolve_path(output), resolve_path(target)
     files = load_json(output / "status.json")["berkas"]
     base = files["dataset"].rsplit("-Dataset.zip", 1)[0]
-    needed = [output / files[k] for k in ("slides", "slides_pdf", "notebook", "pdf", "dataset")]
+    needed = [output / files[k] for k in ("slides_pdf", "notebook", "pdf", "dataset")]   # PPTX tidak dikumpulkan
     needed += [output / f"{base}-Poster.pdf", output / f"{base}-Poster.png"]
     missing = [p.name for p in needed if not p.is_file()]
     if missing:
