@@ -945,21 +945,22 @@ def sections(facts, identity, figure, notebook, focus):
     table = tests["Foto meja dari pihak lain"]
     kebun, roboflow = tests["Tomat kebun yang sehat"], tests["Crop tomat busuk dari Roboflow"]
     background = [
-        "Kesegaran tomat di pasar dan di dapur biasanya dinilai dengan melihat kulit buah. Cara ini cepat, tetapi hasilnya "
-        "bergantung pada siapa yang menilai. Keriput, lesi pembusukan, dan jamur adalah pola visual, sehingga model visi "
-        "komputer berpeluang mempelajarinya dari foto.",
-        "Versi awal proyek ini melatih CNN dari nol dan hanya menguji satu keluarga model. Proyek akhir ini mencari "
-        "keluarga model yang paling baik untuk membedakan tomat segar, tidak segar, dan busuk dari 300 foto (100 buah, tiga "
-        "kondisi per buah), dengan semua foto dari buah yang sama selalu berada di satu fold. Kami juga menguji seberapa jauh "
-        "hasilnya bertahan pada foto tomat dari sumber lain.",
-        f"Kami membandingkan {s['n_models']} model dari tiga keluarga, yaitu model klasik pada fitur warna dan tepi, CNN "
-        "yang dilatih dari bobot acak, dan transfer learning dengan backbone ImageNet beku. Model terpilih (MobileNetV2, seri dengan yang tertinggi) digabung dengan "
-        + dots(f"{s['n_external']:,}") + " gambar dari tiga dataset publik berlisensi CC BY 4.0. Labelnya dilatih sebagai "
-        "himpunan kelas, lalu model diuji pada foto sumber lain yang tidak ikut dilatih.",
-        f"Transfer learning paling baik (macro-F1 sampai {num(s['top']['macro_f1'])}); CNN dari nol terbaik "
-        f"{num(s['cnn_aug']['macro_f1'])} dan model klasik terbaik {num(s['classic']['macro_f1'])}. Model demo "
-        f"(MobileNetV2 + data eksternal, macro-F1 {num(demo['macro_f1'])}) berjalan langsung di browser. Model ini menilai "
-        "kondisi visual permukaan, bukan keamanan pangan.",
+        "Orang menilai kesegaran tomat dengan melihat kulitnya, baik di pasar maupun di dapur. Cara ini cepat, tetapi "
+        "hasilnya bisa berbeda antar penilai. Keriput, lesi pembusukan, dan jamur terlihat di permukaan buah, sehingga "
+        "model visi komputer berpeluang mempelajarinya dari foto.",
+        "Versi awal proyek ini hanya menguji satu keluarga model, yaitu CNN yang dilatih dari nol. Pada proyek akhir ini "
+        "kami mencari keluarga model yang paling baik untuk membedakan tomat segar, tidak segar, dan busuk. Datanya 300 "
+        "foto dari 100 buah, masing-masing dalam tiga kondisi, dan semua foto dari satu buah selalu masuk fold yang sama. "
+        "Kami juga memeriksa apakah hasilnya bertahan pada foto tomat dari sumber lain.",
+        f"Ada {s['n_models']} model dari tiga keluarga yang kami bandingkan: model klasik pada fitur warna dan tepi, CNN "
+        "dengan bobot awal acak, dan transfer learning dengan backbone ImageNet beku. Model yang terpilih adalah "
+        "MobileNetV2, yang skornya seri dengan model tertinggi. Data latihnya kemudian kami tambah dengan "
+        + dots(f"{s['n_external']:,}") + " gambar dari tiga dataset publik berlisensi CC BY 4.0. Label gambar tambahan itu "
+        "dilatih sebagai himpunan kelas, lalu model diuji pada foto dari sumber lain yang tidak ikut dilatih.",
+        f"Transfer learning mendapat hasil terbaik dengan macro-F1 sampai {num(s['top']['macro_f1'])}. CNN dari nol paling "
+        f"tinggi {num(s['cnn_aug']['macro_f1'])}, sedangkan model klasik {num(s['classic']['macro_f1'])}. Model demo "
+        f"(MobileNetV2 + data eksternal, macro-F1 {num(demo['macro_f1'])}) berjalan langsung di browser. Yang dinilai model "
+        "hanya kondisi permukaan buah; hasilnya tidak bisa dipakai untuk menyimpulkan keamanan pangan.",
     ]
     words = len(" ".join(background).split())
     if not 100 <= words <= 500:
@@ -1052,70 +1053,74 @@ def sections(facts, identity, figure, notebook, focus):
         "Background": [("p", t) for t in background],
         "Literature Study": [
             ("p", "Penelitian kesegaran buah umumnya memakai CNN besar, transfer learning, atensi, distilasi, atau detektor "
-                  "objek. Angka kinerjanya tidak kami salin karena data, kelas, dan protokol ujinya berbeda."),
+                  "objek. Kami tidak menyalin angka kinerjanya karena data, kelas, dan protokol ujinya berbeda dengan proyek ini."),
             ("table", ["Ref.", "Karya", "Metode", "Kaitan dengan proyek ini"], RELATED),
-            ("p", "Fitur dari jaringan yang dilatih pada ImageNet [8] dapat dipindahkan ke tugas lain [7]; kami memakai lima "
-                  "backbone beku: MobileNetV2 [9], EfficientNetB0 [10], ResNet50 [11], DenseNet121 [12], dan ConvNeXt-Tiny "
-                  "[13]. CNN dari nol memakai augmentasi ringan [14]. Label dari dataset lain yang hanya menyebut sekumpulan "
-                  "kelas yang mungkin dilatih sebagai label parsial dengan EM [15]. Peta fokus memakai occlusion [16] dan "
-                  "dinilai dengan pointing game [17]. Kalibrasi memakai temperature scaling [18].")],
+            ("p", "Fitur dari jaringan yang dilatih pada ImageNet [8] dapat dipindahkan ke tugas lain [7]. Lima backbone "
+                  "yang kami bekukan adalah MobileNetV2 [9], EfficientNetB0 [10], ResNet50 [11], DenseNet121 [12], dan "
+                  "ConvNeXt-Tiny [13]. Untuk CNN dari nol kami memakai augmentasi ringan [14]. Sebagian label dari dataset "
+                  "lain hanya menyebut sekumpulan kelas yang mungkin, jadi kami melatihnya sebagai label parsial dengan EM "
+                  "[15]. Peta fokus dibuat dengan occlusion [16] lalu dinilai dengan pointing game [17], dan probabilitas "
+                  "model dikalibrasi dengan temperature scaling [18].")],
         "Data Acquisition": [
             ("p", "1. Pengumpulan data. Data utama berisi 300 foto dari 100 buah, masing-masing dalam tiga kondisi. Foto "
                   "sumber diambil dengan iPhone lalu diolah "
                   "dengan AI. Berkas kamera dan EXIF tidak tersedia, sehingga statusnya belum terverifikasi sebagai data "
-                  "primer. Sebagai tambahan dan pembanding, kami memakai " + dots(f"{s['n_external']:,}") + " gambar latih "
-                  "dari tiga dataset publik. Kaggle tidak dapat diunduh tanpa kredensial, jadi semua dibaca dari cermin "
-                  "Hugging Face. Gambar eksternal tidak dihitung sebagai foto tim."),
+                  "primer. Kami menambahkan " + dots(f"{s['n_external']:,}") + " gambar latih dari tiga dataset publik, yang "
+                  "juga berfungsi sebagai pembanding. Kaggle tidak dapat diunduh tanpa kredensial, jadi semuanya dibaca "
+                  "dari cermin Hugging Face. Gambar eksternal ini tidak kami hitung sebagai foto tim."),
             ("table", ["Sumber", "Lisensi", "Gambar latih", "Gambar uji"], sources),
-            ("p", "2. Kurasi dan label. Kriteria foto sendiri: segar (kulit kencang dan utuh), tidak segar (keriput atau "
-                  "layu jelas tanpa pembusukan), busuk (lesi pembusukan atau jamur jelas). Label dataset publik tidak "
-                  "memakai skala yang sama, sehingga dipetakan ke himpunan kelas yang sah. Setelah dilihat, “Rotten” pada "
-                  "dataset Khatun ternyata campuran tomat keriput dan berjamur, jadi kami memetakannya ke {tidak segar, busuk}."),
+            ("p", "2. Kurasi dan label. Foto sendiri diberi label segar bila kulitnya kencang dan utuh, tidak segar bila "
+                  "jelas keriput atau layu tanpa pembusukan, dan busuk bila ada lesi pembusukan atau jamur yang jelas. "
+                  "Dataset publik memakai skala label yang berbeda, sehingga tiap labelnya dipetakan ke himpunan kelas yang "
+                  "sah. Setelah gambarnya dilihat, “Rotten” pada dataset Khatun ternyata mencampur tomat keriput dan "
+                  "berjamur. Label itu kami petakan ke {tidak segar, busuk}."),
             ("table", ["Dataset", "Label asli", "Himpunan kelas"], label_rows),
-            ("p", "3. Pembersihan dan kontrol mutu. Hash SHA-256 setiap foto dicek. Kemiripan piksel antar kondisi satu "
-                  f"buah tinggi: pada {s['similarity']['high']} dari {s['similarity']['fruits']} buah lebih dari separuh "
-                  f"piksel nyaris sama (median {pct(s['similarity']['within'])}, antar buah {pct(s['similarity']['between'])}). "
-                  "Foto kualitas Khatun dipotong otomatis ke area warna tomat (heuristik HSV). Karena dataset Khatun tidak "
-                  "memiliki ID buah, blok 12 foto berurutan dipakai sebagai kelompok, dan 30% blok tidak pernah ikut latih."),
+            ("p", "3. Pembersihan dan kontrol mutu. Setiap foto dicek dengan hash SHA-256. Foto satu buah dalam kondisi "
+                  f"berbeda ternyata sangat mirip: pada {s['similarity']['high']} dari {s['similarity']['fruits']} buah, lebih "
+                  f"dari separuh pikselnya nyaris sama (median {pct(s['similarity']['within'])}, antar buah "
+                  f"{pct(s['similarity']['between'])}). Foto kualitas Khatun dipotong otomatis ke area warna tomat dengan "
+                  "heuristik HSV. Dataset Khatun tidak memiliki ID buah, jadi 12 foto berurutan kami anggap satu kelompok, "
+                  "dan 30% kelompok tidak pernah ikut latih."),
             ("img", figure / "contoh.png", "Contoh foto sendiri: tiap kolom satu buah dalam tiga kondisi."),
             ("p", f"4. EDA mutu foto (No. 1 pada {nb}). Rata-rata per kelas pada 300 foto:"),
             ("table", ["Kelas", "Kecerahan", "Kontras", "Ketajaman", "Warna tomat"], quality_rows),
-            ("p", "5. Transformasi. Foto mengikuti orientasi EXIF, dikonversi ke sRGB, lalu di-letterbox ke 224×224 "
-                  "(backbone) atau 128×128 (CNN dan fitur klasik) dengan padding abu-abu. MobileNetV2 menerima piksel "
-                  "berskala [-1, 1]. Augmentasi hanya dipakai pada CNN dari nol, dan hanya pada data latih.")],
+            ("p", "5. Transformasi. Orientasi foto diperbaiki menurut EXIF dan warnanya dikonversi ke sRGB. Foto lalu "
+                  "di-letterbox dengan padding abu-abu ke 224×224 untuk backbone, atau 128×128 untuk CNN dan fitur klasik. "
+                  "MobileNetV2 menerima piksel berskala [-1, 1]. Augmentasi hanya dipakai pada data latih CNN dari nol.")],
         "Methodology": [
-            ("p", "Penelitian membandingkan model dari empat kelompok berikut pada data dan fold yang sama:"),
+            ("p", "Semua model dari empat kelompok berikut diuji pada data dan fold yang sama:"),
             ("table", ["Keluarga", "Model", "Jumlah"], families),
-            ("p", f"Validasi silang per buah: {demo['folds']} lipatan × {demo['repeats']} pengacakan, satu buah selalu di "
-                  "satu fold. Tidak ada uji terkunci yang bersih, karena 45 foto uji lama sudah pernah dinilai pada versi "
-                  "sebelumnya. Hiperparameter ditulis di kode sebelum dijalankan, tanpa tuning pada CV. Aturan pilih: "
-                  "macro-F1 tertinggi; bila selisihnya kurang dari satu simpangan baku antar fold, pilih log loss lebih "
-                  "rendah, lalu parameter lebih sedikit. CNN dari nol hanya satu pengacakan karena lambat dilatih."),
+            ("p", f"Validasi silang dilakukan per buah dengan {demo['folds']} lipatan × {demo['repeats']} pengacakan, dan satu buah "
+                  "selalu di satu fold. Tidak ada uji terkunci yang bersih, karena 45 foto uji lama sudah pernah dinilai pada "
+                  "versi sebelumnya. Hiperparameter ditulis di kode sebelum dijalankan, tanpa tuning pada CV. Model dipilih "
+                  "dari macro-F1 tertinggi. Bila selisihnya kurang dari satu simpangan baku antar fold, kami mengambil yang "
+                  "log loss-nya lebih rendah, lalu yang parameternya lebih sedikit. CNN dari nol hanya memakai satu "
+                  "pengacakan karena lambat dilatih."),
             ("img", figure / "kerangka.png", "Kerangka penelitian."),
             ("p", f"Desain jaringan CNN dari nol ({cnn_params} parameter, No. 3b pada {nb}). Dengan 300 foto, jaringan "
-                  "sengaja dibuat dangkal (empat blok) dan berparameter sedikit. Tabel berikut memuat pilihan desain dan alasannya:"),
+                  "sengaja kami buat dangkal (empat blok) dengan sedikit parameter. Pilihan desain dan alasannya sebagai berikut:"),
             ("table", ["Bagian", "Pilihan", "Alasan"], layer_rows),
             ("p", f"Kode pembangun CNN (No. 3b pada {nb}):"),
             ("code", BUILD_CNN),
             ("p", "Penjelasan kode: (1) Input menerima foto 128×128 piksel dengan tiga kanal warna yang sudah diskalakan ke "
                   "0–1. (2) Bila augment=True, enam lapisan acak (cermin, putar, geser, zoom, kontras, kecerahan) ditaruh "
                   "di depan jaringan. Keras hanya menjalankannya saat training, jadi foto validasi tidak diubah. "
-                  "(3) Perulangan for membuat empat blok yang sama: Conv2D 3×3 dengan padding='same' menjaga ukuran "
-                  "gambar, BatchNormalization menormalkan keluaran per batch, ReLU membuang nilai negatif, dan "
-                  "MaxPooling2D memotong ukuran gambar setengah. Ukuran berubah 128 → 64 → 32 → 16 → 8 sementara filter "
-                  "bertambah 32 → 256. Momentum BatchNorm diatur 0,9, bukan 0,99 bawaan Keras, karena satu epoch hanya "
-                  "berisi sekitar 15 batch; dengan 0,99 rata-rata yang dipakai saat validasi terlalu lambat mengikuti "
-                  "bobot yang berubah. (4) GlobalAveragePooling2D merata-rata tiap peta fitur 8×8 menjadi satu angka "
-                  "(256 nilai), lalu Dense 128 dan Dropout 0,5 menggabungkannya. (5) Dense 3 softmax memberi tiga peluang "
-                  "yang jumlahnya 1. (6) compile memasang Adam dengan learning rate 0,001 dan sparse categorical "
-                  "cross-entropy, karena label disimpan sebagai bilangan bulat 0, 1, 2, bukan one-hot."),
-            ("p", "Desain transfer learning. MobileNetV2 [9] yang dilatih pada ImageNet dipakai tanpa lapisan atasnya "
-                  "(include_top=False) dan dibekukan, karena 300 foto terlalu sedikit untuk mengubah 2,2 juta bobot tanpa "
-                  "overfit. Keluaran global average pooling (1.280 nilai) masuk ke regresi logistik multinomial dengan "
-                  "regularisasi L2 (C = 0,05). Secara matematis kepala ini sama dengan satu lapisan Dense 3 softmax yang "
-                  "dilatih dengan cross-entropy, hanya 3.843 parameter. Pada model demo, kepala itu disimpan sebagai lapisan "
-                  "Dense softmax di Keras, sehingga seluruh model bisa diekspor ke browser. MobileNetV2 dipilih karena "
-                  "ringan (depthwise separable convolution) dan seri dengan backbone yang lebih besar."),
+                  "(3) Perulangan for membuat empat blok yang sama. Di tiap blok, Conv2D 3×3 dengan padding='same' menjaga "
+                  "ukuran gambar, BatchNormalization menormalkan keluaran per batch, ReLU membuang nilai negatif, dan "
+                  "MaxPooling2D memotong ukuran gambar setengah. Ukurannya turun 128 → 64 → 32 → 16 → 8, sementara filter "
+                  "bertambah 32 → 256. Momentum BatchNorm kami ubah dari 0,99 (bawaan Keras) ke 0,9 karena satu epoch hanya "
+                  "berisi sekitar 15 batch. Dengan 0,99, rata-rata yang dipakai saat validasi terlalu lambat mengikuti "
+                  "bobot yang berubah. (4) GlobalAveragePooling2D merata-rata tiap peta fitur 8×8 menjadi satu angka, "
+                  "sehingga ada 256 nilai yang kemudian digabungkan oleh Dense 128 dan Dropout 0,5. (5) Dense 3 softmax "
+                  "memberi tiga peluang yang jumlahnya 1. (6) compile memasang Adam dengan learning rate 0,001. Loss-nya "
+                  "sparse categorical cross-entropy karena label disimpan sebagai bilangan bulat 0, 1, 2, bukan one-hot."),
+            ("p", "Desain transfer learning. Kami memakai MobileNetV2 [9] yang sudah dilatih pada ImageNet, tanpa lapisan "
+                  "atasnya (include_top=False). Bobotnya dibekukan karena 300 foto terlalu sedikit untuk mengubah 2,2 juta "
+                  "bobot tanpa overfit. Keluaran global average pooling (1.280 nilai) masuk ke regresi logistik multinomial "
+                  "dengan regularisasi L2 (C = 0,05). Secara matematis kepala ini sama dengan satu lapisan Dense 3 softmax "
+                  "yang dilatih dengan cross-entropy, dan parameternya hanya 3.843. Pada model demo, kepala itu disimpan "
+                  "sebagai lapisan Dense softmax di Keras supaya seluruh model bisa diekspor ke browser. MobileNetV2 kami "
+                  "pilih karena ringan (depthwise separable convolution) dan skornya seri dengan backbone yang lebih besar."),
             ("p", "Langkah implementasi (urutan sel notebook): (1) ekstrak ZIP dan cek hash SHA-256 setiap foto terhadap "
                   "labels.csv; (2) muat foto, perbaiki orientasi EXIF, ubah ke sRGB, letterbox ke 128 px atau 224 px; "
                   "(3) representasi input berupa tensor N×H×W×3 float, output berupa label bilangan bulat 0–2 dan "
@@ -1131,15 +1136,17 @@ def sections(facts, identity, figure, notebook, focus):
                      "probs = model.predict(x[val])                 # peluang softmax 3 kelas"),
             ("p", f"Seluruh kode, data label, dan riwayat proyek tersedia di GitHub: {GITHUB_URL}. Sumber tempat kode "
                   "dipelajari: " + "; ".join(c.rstrip(".") for c in CODE_SOURCES) + "."),
-            ("p", "Untuk data eksternal, enam kombinasi sumber dan dua bobot (0,1 dan 0,3 per gambar) ditetapkan sebelum "
-                  "dijalankan. Syaratnya, macro-F1 foto sendiri tidak boleh turun lebih dari satu simpangan baku. Di antara "
-                  "yang lolos, pemenangnya adalah rerata tertinggi dari tiga angka uji pada gambar yang tidak ikut latih. "
-                  "Label himpunan dilatih dengan EM: bobot tiap gambar dibagi ke kelas yang sah sesuai peluang model saat "
-                  "itu. Uji “sumber baru” melatih resep pemenang tanpa satu sumber, lalu menilainya pada sumber itu."),
-            ("p", f"Model demo dikalibrasi dengan suhu {num(s['temperature'])} dari prediksi out-of-fold. Ambang “perlu "
-                  f"tinjauan” {num(s['review']['threshold'])} menerima {pct(s['review']['coverage'])} foto dengan akurasi "
-                  f"{pct(s['review']['accepted_accuracy'])} pada foto yang diterima. Peta fokus menutup tiap sel 5×5 dan "
-                  "mengukur turunnya peluang kelas yang ditebak.")],
+            ("p", "Untuk data eksternal, kami menetapkan enam kombinasi sumber dan dua bobot (0,1 dan 0,3 per gambar) sebelum "
+                  "percobaan dijalankan. Kombinasi yang membuat macro-F1 foto sendiri turun lebih dari satu simpangan baku "
+                  "langsung gugur. Dari yang tersisa, kami mengambil rerata tertinggi dari tiga angka uji pada gambar yang "
+                  "tidak ikut latih. Label himpunan dilatih dengan EM: bobot tiap gambar dibagi ke kelas yang sah sesuai "
+                  "peluang model saat itu. Pada uji “sumber baru”, resep pemenang dilatih tanpa satu sumber, lalu dinilai "
+                  "pada sumber yang ditinggalkan itu."),
+            ("p", f"Model demo dikalibrasi dengan suhu {num(s['temperature'])} dari prediksi out-of-fold. Foto dengan keyakinan "
+                  f"di bawah ambang {num(s['review']['threshold'])} ditandai “perlu tinjauan”. Ambang ini menerima "
+                  f"{pct(s['review']['coverage'])} foto, dengan akurasi {pct(s['review']['accepted_accuracy'])} pada foto yang "
+                  "diterima. Peta fokus dibuat dengan menutup sel 5×5 satu per satu dan mengukur turunnya peluang kelas "
+                  "yang ditebak.")],
         "Results": [
             ("p", f"Macro-F1 validasi silang per buah untuk semua model (No. 4 pada {nb}):"),
             ("table", ["Model", "Keluarga", "Macro-F1", "Selang 95%", "Akurasi", "Log loss"], result_rows),
@@ -1150,8 +1157,9 @@ def sections(facts, identity, figure, notebook, focus):
             ("table", ["CNN (fold pertama)", "Epoch dijalankan", "Epoch terbaik", "Macro-F1", "Akurasi", "Log loss"],
              cnn_nb_rows),
             ("p", "Notebook menghitung ulang lima model dari ZIP dataset (tebak kelas terbanyak, latar saja, Random Forest, "
-                  "regresi logistik warna, MobileNetV2 + regresi logistik) dan memeriksa selisihnya dengan tabel di atas "
-                  f"di bawah 0,02 (MobileNetV2 + regresi logistik: {num(notebook['cv']['mobilenet_v2+regresi_logistik'])}). Prediksi out-of-fold model "
+                  "regresi logistik warna, MobileNetV2 + regresi logistik) dan memeriksa bahwa selisihnya dengan tabel di "
+                  "atas kurang dari 0,02. Untuk MobileNetV2 + regresi logistik hasilnya "
+                  f"{num(notebook['cv']['mobilenet_v2+regresi_logistik'])}. Gambar berikut memuat prediksi out-of-fold model "
                   "demo pada 300 foto sendiri:"),
             ("img", figure / "confusion.png", "Confusion matrix model demo pada foto sendiri (out-of-fold)."),
             ("p", "Uji ke sumber foto lain, pada gambar yang tidak ikut latih:"),
@@ -1159,84 +1167,90 @@ def sections(facts, identity, figure, notebook, focus):
             ("img", figure / "lintas_sumber.png", "Hasil uji ke sumber foto lain."),
             ("img", figure / "peta_fokus.png", f"Peta fokus model demo pada satu buah ({focus_note}).")],
         "Evaluation": [
-            ("p", "Metrik: akurasi, macro precision, recall, F1, log loss, dan ECE. Untuk sumber lain dipakai akurasi "
-                  "seimbang (dua kelas dengan jumlah tidak seimbang) dan porsi tomat sehat yang tidak dituduh rusak."),
+            ("p", "Metrik yang dipakai adalah akurasi, macro precision, recall, F1, log loss, dan ECE. Untuk foto dari sumber "
+                  "lain kami memakai akurasi seimbang, karena jumlah kedua kelasnya tidak seimbang, dan porsi tomat sehat "
+                  "yang tidak dituduh rusak."),
             ("table", ["Kelas", "Precision", "Recall", "F1"], class_rows),
-            ("p", f"Model demo: macro-F1 {num(demo['macro_f1'])} ± {num(demo['sd'])} (simpangan antar fold), selang 95% "
-                  f"{ci(demo['ci'])}, ECE {num(demo['ece'])} sebelum kalibrasi suhu."),
+            ("p", f"Model demo mencapai macro-F1 {num(demo['macro_f1'])} ± {num(demo['sd'])} (simpangan antar fold) dengan selang 95% "
+                  f"{ci(demo['ci'])}. ECE-nya {num(demo['ece'])} sebelum kalibrasi suhu."),
             ("table", ["Gangguan pada foto uji (No. 6)", "Macro-F1", "Perubahan"], robust_rows),
-            ("p", f"Peta fokus pada {fx['n_gambar']} foto rumah kaca CC0 (" + dots(f"{fx['n_kotak']:,}") + " kotak) jatuh "
-                  f"di dalam tomat pada {pct(fx['hit_rate'])} foto (selang 95% {pct(fx['hit_rate_ci95'][0])}–"
-                  f"{pct(fx['hit_rate_ci95'][1])}), sedangkan tebakan acak {pct(fx['peluang_acak'])}."),
-            ("p", "Uji kepekaan pembagian blok Khatun: foto uji yang punya kembaran mirip di data latih (kosinus fitur "
-                  "MobileNetV2 di atas ambang) dibuang, lalu model demo dinilai ulang."),
+            ("p", f"Kami menguji peta fokus pada {fx['n_gambar']} foto rumah kaca CC0 (" + dots(f"{fx['n_kotak']:,}") + " kotak). "
+                  f"Titik fokusnya jatuh di dalam tomat pada {pct(fx['hit_rate'])} foto (selang 95% "
+                  f"{pct(fx['hit_rate_ci95'][0])}–{pct(fx['hit_rate_ci95'][1])}), sedangkan tebakan acak "
+                  f"{pct(fx['peluang_acak'])}."),
+            ("p", "Pembagian blok Khatun juga kami uji kepekaannya. Foto uji yang punya kembaran mirip di data latih (kosinus "
+                  "fitur MobileNetV2 di atas ambang) dibuang, lalu model demo dinilai ulang."),
             ("table", ["Ambang kosinus", "Foto meja n", "Akurasi seimbang", "Tomat kebun n", "Tidak dituduh rusak"],
              twin_rows),
-            ("p", "Optimasi: teknik yang diterapkan, alasannya, dan hasil sebelum vs sesudah (macro-F1 validasi silang "
-                  "per buah kecuali disebut lain):"),
+            ("p", "Tabel berikut memuat teknik optimasi yang kami terapkan. Kecuali disebut lain, angkanya macro-F1 validasi "
+                  "silang per buah:"),
             ("table", ["Teknik", "Kapan dan mengapa", "Sebelum", "Sesudah"], optimization_rows),
-            ("p", "Momentum BatchNorm adalah perubahan yang paling berpengaruh. Dengan 0,99, rata-rata BatchNorm yang "
-                  "dipakai saat validasi hanya bergeser 1% per batch, padahal satu epoch berisi sekitar 15 batch. Rata-rata "
-                  "itu belum mengikuti bobot yang terus berubah, sehingga saat validasi model menebak satu kelas saja "
-                  f"(macro-F1 {num(s['cnn_plain']['macro_f1'])}). Dengan 0,9 skornya naik ke {num(s['cnn_bn']['macro_f1'])}. "
-                  f"Augmentasi sesudahnya memberi {num(s['cnn_aug']['macro_f1'])} ({s['aug_note']}). Kami semula mengira "
-                  "augmentasi yang paling menolong; ablasi ini menunjukkan sebagian besar kenaikan berasal dari momentum."),
-            ("p", f"Pada kurva fold pertama (keduanya momentum 0,9), CNN tanpa augmentasi mencapai macro-F1 "
-                  f"{num(before['macro_f1'])} dan dengan augmentasi {num(after['macro_f1'])}, jadi pada fold ini augmentasi tidak "
-                  "menaikkan skor. Kurvanya tetap berbeda: tanpa augmentasi loss latih terus turun jauh di bawah loss "
-                  "validasi (model mulai menghafal foto latih), sedangkan dengan augmentasi kedua garis berimpit. "
-                  "Augmentasi menahan overfitting, tetapi pada data ini tidak membuat model lebih tepat. Jarak yang "
-                  "melebar itulah yang dipantau early stopping sebelum mengembalikan bobot terbaik.")],
+            ("p", "Perubahan yang paling berpengaruh pada CNN dari nol adalah momentum BatchNorm. Dengan 0,99, rata-rata "
+                  "BatchNorm yang dipakai saat validasi hanya bergeser 1% per batch, padahal satu epoch berisi sekitar 15 "
+                  "batch. Rata-rata itu tertinggal dari bobot yang terus berubah, dan saat validasi model menebak satu kelas "
+                  f"saja (macro-F1 {num(s['cnn_plain']['macro_f1'])}). Dengan 0,9 skornya naik ke {num(s['cnn_bn']['macro_f1'])}, "
+                  f"lalu menjadi {num(s['cnn_aug']['macro_f1'])} setelah ditambah augmentasi ({s['aug_note']}). Kami semula "
+                  "mengira augmentasi yang paling menolong, tetapi menurut ablasi ini sebagian besar kenaikan berasal dari "
+                  "momentum."),
+            ("p", f"Pada fold pertama (keduanya momentum 0,9), augmentasi tidak menaikkan skor: macro-F1 CNN tanpa augmentasi "
+                  f"{num(before['macro_f1'])}, sedangkan dengan augmentasi {num(after['macro_f1'])}. Kurvanya tetap berbeda. "
+                  "Tanpa augmentasi, loss latih terus turun jauh di bawah loss validasi karena model mulai menghafal foto "
+                  "latih. Dengan augmentasi, kedua garis berimpit. Jadi augmentasi menahan overfitting, tetapi pada data ini "
+                  "tidak membuat model lebih tepat. Early stopping memantau loss validasi, dan model akhirnya memakai "
+                  "bobot dari epoch terbaik.")],
         "Deployment": [
             ("p", "Model demo (MobileNetV2 beku + regresi logistik, " + dots(f"{info['parameters']:,}") + " parameter, bobot "
                   f"{num(info['weights_mb']).rstrip('0').rstrip(',')} MB) diekspor dari Keras ke JavaScript dan berjalan di "
-                  f"browser tanpa mengunggah foto: {DEMO_URL}. Selisih JavaScript dan Keras di bawah 1e-5. Keluarannya: "
-                  "dugaan kelas, probabilitas, indeks kesegaran 0–100 (100 × (P segar + ½ P tidak segar)), peta fokus, dan "
-                  "penanda perlu tinjauan."),
+                  f"browser tanpa mengunggah foto: {DEMO_URL}. Selisih keluaran JavaScript dan Keras di bawah 1e-5. Pengguna "
+                  "mendapat dugaan kelas beserta probabilitasnya, indeks kesegaran 0–100 (100 × (P segar + ½ P tidak "
+                  "segar)), peta fokus, dan penanda perlu tinjauan."),
             ("code", "python -m src.predict foto.jpg      # model yang sama dengan demo web\n"
                      "python -m src.app                    # aplikasi lokal, http://127.0.0.1:7860"),
-            ("p", "Model tidak mengenali apakah objek pada foto adalah tomat, tidak menilai keamanan pangan, dan ditandai "
-                  "production_ready: false.")],
+            ("p", "Model tidak bisa mengenali apakah objek pada foto memang tomat dan tidak menilai keamanan pangan. Karena "
+                  "itu statusnya ditandai production_ready: false.")],
         "Analysis and Discussion": [("p", t) for t in [
-            "Transfer learning dengan backbone beku mendapat skor lebih tinggi daripada keluarga lain. Lima model teratas berselisih kurang "
-            f"dari satu simpangan baku ({s['tie']} model seri), jadi urutannya bukan bukti peringkat. MobileNetV2 dipilih "
-            "karena log loss terendah di antara yang seri dan paling ringan dijalankan di browser.",
-            f"CNN dari nol sangat peka terhadap satu pengaturan kecil: dengan momentum BatchNorm bawaan Keras (0,99) "
+            "Transfer learning dengan backbone beku mendapat skor lebih tinggi daripada keluarga lain. Model teratasnya "
+            f"berselisih kurang dari satu simpangan baku ({s['tie']} model seri), sehingga urutannya belum bisa dianggap "
+            "peringkat. Di antara yang seri, kami memilih MobileNetV2 karena log loss-nya terendah dan paling ringan "
+            "dijalankan di browser.",
+            f"CNN dari nol sangat peka terhadap satu pengaturan kecil. Dengan momentum BatchNorm bawaan Keras (0,99) "
             f"skornya {num(s['cnn_plain']['macro_f1'])}, di bawah tebakan acak 0,333, sedangkan dengan 0,9 skornya "
             f"{num(s['cnn_bn']['macro_f1'])}. Augmentasi hanya menambah sedikit ({num(s['cnn_aug']['macro_f1'])}, "
-            f"{s['aug_note']}), dan regularisasi lebih kuat justru turun ke {num(s['cnn_reg']['macro_f1'])}. Kemungkinan "
-            "penyebabnya, latar dan posisi tiga foto satu buah nyaris sama, sehingga variasi posisi dan cahaya dari "
-            "augmentasi tidak menyentuh hal yang membedakan kelas, yaitu kulit buah. Dengan 300 "
-            "foto, fitur ImageNet yang sudah jadi tetap lebih baik daripada fitur yang dipelajari dari bobot acak.",
-            f"Model klasik paling tinggi {num(s['classic']['macro_f1'])}. Model yang hanya melihat tepi foto mendapat "
-            f"{num(s['background']['macro_f1'])}, mendekati tebakan acak, jadi latar tidak tampak membocorkan kelas.",
-            f"Model dari 300 foto sendiri cukup baik pada foto meja pihak lain ({pct(table['hanya_foto_sendiri'])} akurasi "
-            f"seimbang), tetapi hanya {pct(kebun['hanya_foto_sendiri'])} tomat kebun sehat yang tidak dituduh rusak, dan "
-            f"akurasi seimbang crop busuk Roboflow hanya {pct(roboflow['hanya_foto_sendiri'])}. Dengan semua sumber, angka "
-            f"itu menjadi {pct(table['model_akhir'])}, {pct(kebun['model_akhir'])}, dan {pct(roboflow['model_akhir'])}. "
-            f"Sebagai gantinya, macro-F1 foto sendiri turun dari {num(s['own']['cv_macro_f1'])} ke {num(s['winner']['cv_macro_f1'])}, "
-            "masih dalam satu simpangan baku.",
-            "Angka model demo itu berasal dari sumber yang ikut dilatih. Pada sumber yang benar-benar baru, akurasi seimbang "
-            f"crop busuk Roboflow hanya {pct(roboflow['sumber_baru'])}, jadi model belum bisa diandalkan pada jenis foto "
-            "yang belum pernah dilihat.",
-            f"Peta fokus hanya sedikit di atas tebakan acak ({pct(fx['hit_rate'])} vs {pct(fx['peluang_acak'])}). Peta ini "
-            "kami tampilkan sebagai alat telaah dan belum membuktikan bahwa model memahami tomat.",
-            f"Dari tiga gangguan, yang paling berat adalah {s['worst']} (macro-F1 turun {num(s['drop'])}).",
+            f"{s['aug_note']}), dan regularisasi yang lebih kuat menurunkannya ke {num(s['cnn_reg']['macro_f1'])}. Dugaan "
+            "kami, ini karena latar dan posisi tiga foto satu buah nyaris sama. Yang membedakan kelas adalah kulit buah, "
+            "sedangkan augmentasi hanya mengubah posisi dan cahaya. Dengan 300 foto, fitur ImageNet yang sudah jadi masih "
+            "lebih baik daripada fitur yang dipelajari dari bobot acak.",
+            f"Skor model klasik paling tinggi {num(s['classic']['macro_f1'])}. Model yang hanya melihat tepi foto mendapat "
+            f"{num(s['background']['macro_f1'])}, dekat dengan tebakan acak, jadi latar foto tampaknya tidak membocorkan kelas.",
+            f"Model yang dilatih dari 300 foto sendiri cukup baik pada foto meja pihak lain ({pct(table['hanya_foto_sendiri'])} "
+            f"akurasi seimbang). Pada foto kebun hasilnya jauh lebih lemah: hanya {pct(kebun['hanya_foto_sendiri'])} tomat "
+            f"sehat yang tidak dituduh rusak. Akurasi seimbang pada crop busuk Roboflow juga hanya "
+            f"{pct(roboflow['hanya_foto_sendiri'])}. Setelah semua sumber ikut dilatih, ketiga angka itu menjadi "
+            f"{pct(table['model_akhir'])}, {pct(kebun['model_akhir'])}, dan {pct(roboflow['model_akhir'])}. Macro-F1 foto "
+            f"sendiri turun dari {num(s['own']['cv_macro_f1'])} ke {num(s['winner']['cv_macro_f1'])}, masih dalam satu "
+            "simpangan baku.",
+            "Angka model demo itu berasal dari sumber yang ikut dilatih. Ketika sumbernya benar-benar baru, akurasi seimbang "
+            f"crop busuk Roboflow hanya {pct(roboflow['sumber_baru'])}. Model belum bisa diandalkan pada jenis foto yang "
+            "belum pernah dilihatnya.",
+            f"Peta fokus hanya sedikit lebih baik daripada tebakan acak ({pct(fx['hit_rate'])} dibanding "
+            f"{pct(fx['peluang_acak'])}). Kami menampilkannya sebagai alat telaah; peta ini belum membuktikan bahwa model "
+            "memahami tomat.",
+            f"Dari tiga gangguan yang diuji, {s['worst']} paling merusak hasil (macro-F1 turun {num(s['drop'])}).",
         ] + team] + [
-            ("p", "Kekuatan: penilaian per buah mencegah foto kembar bocor ke data validasi, dan 21 model serta dua acuan "
-                  "dibandingkan dengan aturan yang ditulis sebelum dijalankan. Model demo diuji pada tiga sumber foto lain, "
-                  "dikalibrasi, dan menandai foto yang perlu ditinjau manusia. Ukurannya cukup kecil untuk berjalan di "
-                  "ponsel tanpa server."),
-            ("p", "Kaitan dengan penerapan nyata: di pasar atau gudang, model seperti ini dapat dipakai sebagai penyaring awal. Foto "
-                  f"dengan keyakinan tinggi ({pct(s['review']['coverage'])} foto, akurasi {pct(s['review']['accepted_accuracy'])}) "
-                  "dapat langsung disortir, sedangkan sisanya diperiksa orang. Kesalahan yang paling merugikan adalah tomat "
-                  "busuk yang lolos sebagai segar; pada model demo kelas busuk punya precision dan recall tertinggi, tetapi "
-                  "segar dan tidak segar masih sering tertukar, jadi model belum layak menggantikan penilai manusia."),
+            ("p", "Kekuatan utama studi ini ada pada cara menilainya. Karena pembagian data dilakukan per buah, foto kembar tidak "
+                  "bocor ke data validasi. Sebanyak 21 model dan dua acuan dibandingkan dengan aturan yang ditulis sebelum "
+                  "percobaan dijalankan. Model demo juga diuji pada tiga sumber foto lain, dikalibrasi, dan menandai foto "
+                  "yang perlu ditinjau manusia. Ukurannya cukup kecil untuk berjalan di ponsel tanpa server."),
+            ("p", "Di pasar atau gudang, model seperti ini dapat dipakai sebagai penyaring awal. Foto dengan keyakinan tinggi "
+                  f"({pct(s['review']['coverage'])} foto, akurasi {pct(s['review']['accepted_accuracy'])}) langsung disortir, dan "
+                  "sisanya diperiksa orang. Kesalahan yang paling merugikan adalah tomat busuk yang lolos sebagai segar. Pada "
+                  "model demo, kelas busuk punya precision dan recall tertinggi, tetapi segar dan tidak segar masih sering "
+                  "tertukar. Model ini belum layak menggantikan penilai manusia."),
             ("p", "Keterbatasan: " + " ".join(x[0].upper() + x[1:] + "." for x in limitations(s))),
-            ("p", "Pengembangan berikutnya: kami perlu memotret ulang dengan berkas kamera asli dan penilai kedua, lalu "
-                  "menambah buah dari lokasi dan varietas lain. Setelah data cukup, langkah berikutnya fine-tuning beberapa blok atas backbone dan memisahkan data "
-                  "untuk early stopping dari data penilaian (nested CV). Kelas “bukan tomat” juga perlu ditambahkan, dan "
-                  "model perlu diuji pada sumber foto yang belum pernah dilihat.")],
+            ("p", "Untuk tahap berikutnya, kami perlu memotret ulang dengan berkas kamera asli dan penilai kedua, lalu menambah "
+                  "buah dari lokasi dan varietas lain. Setelah datanya cukup, beberapa blok atas backbone bisa di-fine-tune, "
+                  "dan data untuk early stopping dipisahkan dari data penilaian (nested CV). Kelas “bukan tomat” juga perlu "
+                  "ditambahkan. Model yang baru tetap harus diuji pada sumber foto yang belum pernah dilihatnya.")],
         "References": [("p", f"[{i}] {r}") for i, r in enumerate(REFERENCES, 1)],
         "AI Tools used": [("bullets", ["Menurut keterangan pemilik, 300 foto sumber diolah dengan AI; berkas kamera dan "
                                        "rincian pengolahan belum tersedia.", *identity["ai_tools"]])],
